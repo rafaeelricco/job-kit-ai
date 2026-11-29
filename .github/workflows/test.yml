@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: ["**"]
     paths:
@@ -36,7 +37,7 @@ on:
 jobs:
   release_types:
     if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: r1cco-ci
+    runs-on: job-kit-ai-ci-canary
     name: Release automation types
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +61,7 @@ jobs:
   pipeline:
     if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # setup-python ships no 3.9 build for ubuntu-26.04, which ubuntu-latest now resolves to.
-    runs-on: r1cco-ci
+    runs-on: job-kit-ai-ci-canary
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +92,7 @@ jobs:
 
   shell:
     if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: r1cco-ci
+    runs-on: job-kit-ai-ci-canary
     name: Shell script syntax
     steps:
       - uses: actions/checkout@v4
@@ -114,7 +115,7 @@ jobs:
       matrix:
         # Native macOS/Windows installer coverage is disabled; this pool is Linux VPS only.
         os: [ubuntu-latest]
-    runs-on: r1cco-ci
+    runs-on: job-kit-ai-ci-canary
     name: Release installers (${{ matrix.os }})
     steps:
       - uses: actions/checkout@v4
