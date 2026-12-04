@@ -26,10 +26,12 @@ The expected manifest is read from stdin. It is created from the source and
 Facts before compilation; it is never inferred from extracted text. It must
 describe the complete visible inventory expected in the PDF, including
 headings, identity, Summary, role headers, every immutable base bullet,
-optional Technologies lines, Skills rows, and education. Immutable base
+optional Technologies lines, Skills rows, and education. A base whose name
+line carries a `% headline` comment gets three ordered blocks there: `name`,
+then `headline`, then `identity` for the contact parts. Immutable base
 bullets use stable IDs that remain unchanged across a refinement run. Only
-editable allowed blocks, a bullet block replaced by an approved variant, and
-bullet order inside one role may change between the baseline manifest and a
+editable allowed blocks (including `headline`), a bullet block replaced by an
+approved variant, and bullet order inside one role may change between the baseline manifest and a
 per-vacancy manifest.
 
 ## Expected manifest

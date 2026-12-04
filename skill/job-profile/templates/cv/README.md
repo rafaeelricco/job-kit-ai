@@ -19,3 +19,9 @@ from `job-resume-refine` (chained in job-apply's CV step, or a prior standalone
 PDF into `scout/applications/{slug}/`. The base is the `base` stem with `.tex`.
 job-resume-refine copies that file whole and tailors it from profile Facts; it
 never authors a new base. `cvs.yaml` still names only the PDF.
+
+To let it print the posting's title as a headline, end the name line with a
+`% headline` comment and put your title after the name on that line, for
+example `\textHuge{Ada Lovelace} \hspace{6pt} {\Large Senior Software
+Engineer} % headline`. Only a title from `job_search.yaml` `positions`
+replaces it; without the comment the line never changes.

@@ -582,6 +582,22 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         state = instruction_text(harness.SKILL / "job-match" / "references" / "schemas" / "schema-state.md")
         self.assertIn("| `preferences.remote` | `job_search.yaml` `work_model.remote` or `work_model.hybrid` true → `yes`", state)
 
+    def test_tailored_resume_version_gates_leftover_reuse(self):
+        refine = harness.SKILL / "job-resume-refine" / "references"
+        report = instruction_text(refine / "formats" / "format-report.md")
+        self.assertIn("cv: v2 · headline", report)
+        inputs = instruction_text(
+            harness.SKILL
+            / "job-apply"
+            / "references"
+            / "contracts"
+            / "contract-application-inputs.md"
+        )
+        self.assertIn("and a `cv: v2` line", inputs)
+        contract = instruction_text(refine / "contracts" / "contract-refine.md")
+        self.assertIn("never print a per-skill or per-discipline", contract)
+        self.assertNotIn("no pool selection", contract)
+
     def test_equivalent_posting_is_a_log_not_a_merge(self):
         schema = instruction_text(SCHEMA_DOSSIER)
         self.assertIn("equivalent of scout/jobs/{other}", schema)

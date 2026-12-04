@@ -176,9 +176,11 @@ essay, a question that wants sentences — is authored under
 `job-humanize` skill and obey it end-to-end with `Surface: letter`, the
 verbatim `contract-prose.md` as `CONTRACT`, and the draft as `DRAFT`. Stage
 the returned text after checking it against every `never_say` entry. If
-`job-humanize` does not resolve, stop and name it. An optional cover-letter
-field is always authored (`contract-prose.md` fires slots 1, 2, 5, and 7
-without a story). Another optional prose field is authored when a `ready` or
+`job-humanize` does not resolve, stop and name it. An optional text
+field whose label contains `cover letter` is always authored under
+`contract-prose.md`; slots with no source are cut, never invented, and a
+letter of slots 2 and 7 alone is acceptable. An optional cover-letter file
+upload stays unfilled. Another optional prose field is authored when a `ready` or
 `needs-numbers` story `covers` the ad, else left empty; a required one is
 always authored.
 

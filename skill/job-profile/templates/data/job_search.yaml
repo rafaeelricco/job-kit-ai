@@ -1,5 +1,5 @@
 # What job-scout searches for, and the facts job-apply answers forms with.
-# Read by job-scout, job-match, job-apply, job-profile.
+# Read by job-scout, job-match, job-apply, job-profile, job-resume-refine.
 #
 #   work_model               remote, hybrid, onsite (true | false).
 #

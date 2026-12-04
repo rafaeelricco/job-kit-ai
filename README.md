@@ -80,9 +80,10 @@ Aside needs filesystem access to that directory.
 
 Resume tailoring requires a base CV PDF and its matching `.tex` source under
 `cv/`. Use `/job-profile cv set` to select the base or disable per-vacancy tailoring.
-When enabled, refinement preserves every base role and raw LaTeX bullet
-byte-for-byte and in original order. It adapts only supported visible ATS
-surfaces, compiles against a run baseline, and checks the final PDF with both
+When enabled, refinement preserves every base role in order and every raw
+LaTeX bullet byte-for-byte, except whole-bullet swaps to variants you approved
+in `experiences.yml` and reordering inside a role. It adapts only supported
+visible ATS surfaces, compiles against a run baseline, and checks the final PDF with both
 Poppler extraction modes plus visual review. See the [refinement contract](skill/job-resume-refine/references/contracts/contract-refine.md),
 [extraction contract](skill/job-resume-refine/references/contracts/contract-extraction.md),
 and [report format](skill/job-resume-refine/references/formats/format-report.md).
