@@ -1,19 +1,10 @@
 name: CI
 
+# Pull requests run one fast gate. The full Python matrix and the mutation
+# stage run when release.yml calls this workflow on the merged commit, before
+# anything publishes, so a PR waits minutes instead of an hour on the shared runner.
+
 on:
-  push:
-    branches: ["**"]
-    paths:
-      - "skill/**"
-      - "scripts/**"
-      - "tests/**"
-      - ".gitattributes"
-      - "LICENSE"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pyrightconfig.json"
-      - ".github/workflows/test.yml"
-      - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "skill/**"
@@ -34,8 +25,54 @@ on:
         type: string
 
 jobs:
+  pr_gate:
+    if: github.repository == 'rafaeelricco/job-kit-ai' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: r1cco-ci
+    name: PR gate
+    # A newer push to the same PR cancels the stale gate.
+    concurrency:
+      group: ci-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history and tags, so the packaging test can compare the
+          # required-file lists with the latest release tag's.
+          fetch-depth: 0
+
+      # The oldest supported Python catches most compatibility breaks.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Install Company Scout test dependency
+        run: python -m pip install -r skill/job-company-scout/scripts/requirements.txt
+
+      - name: Run test suite without mutation
+        run: bash scripts/test.sh --fast
+
+      - name: Validate shell script syntax
+        run: |
+          status=0
+          for script in scripts/*.sh scripts/aside/*.sh scripts/agents/*.sh scripts/browser-use/*.sh; do
+            [ -e "$script" ] || continue
+            bash -n "$script" || status=1
+          done
+          exit $status
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "10.33.0"
+
+      - name: Check release automation types
+        run: pnpm install --frozen-lockfile && pnpm typecheck:release
+
   release_types:
-    if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'rafaeelricco/job-kit-ai' && github.event_name != 'pull_request'
     runs-on: r1cco-ci
     name: Release automation types
     steps:
@@ -58,7 +95,7 @@ jobs:
         run: pnpm typecheck:release
 
   pipeline:
-    if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'rafaeelricco/job-kit-ai' && github.event_name != 'pull_request'
     # setup-python ships no 3.9 build for ubuntu-26.04, which ubuntu-latest now resolves to.
     runs-on: r1cco-ci
     strategy:
@@ -66,7 +103,14 @@ jobs:
       matrix:
         # The skills claim any Python 3 works and run under whatever `python3`
         # an operator happens to have. The matrix is what makes that claim true.
-        python-version: ["3.9", "3.11", "3.13"]
+        # Mutation scores do not depend on the Python version, so only 3.11 pays for them.
+        include:
+          - python-version: "3.9"
+            test-args: "--fast"
+          - python-version: "3.11"
+            test-args: ""
+          - python-version: "3.13"
+            test-args: "--fast"
     name: Python ${{ matrix.python-version }} test suite
     steps:
       - uses: actions/checkout@v4
@@ -86,11 +130,11 @@ jobs:
       - name: Install Company Scout test dependency
         run: python -m pip install -r skill/job-company-scout/scripts/requirements.txt
 
-      - name: Run full test suite
-        run: bash scripts/test.sh
+      - name: Run test suite
+        run: bash scripts/test.sh ${{ matrix.test-args }}
 
   shell:
-    if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'rafaeelricco/job-kit-ai' && github.event_name != 'pull_request'
     runs-on: r1cco-ci
     name: Shell script syntax
     steps:
@@ -106,33 +150,3 @@ jobs:
             bash -n "$script" || status=1
           done
           exit $status
-
-  release_installers:
-    if: github.repository == 'rafaeelricco/job-kit-ai' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    strategy:
-      fail-fast: false
-      matrix:
-        # Native macOS/Windows installer coverage is disabled; this pool is Linux VPS only.
-        os: [ubuntu-latest]
-    runs-on: r1cco-ci
-    name: Release installers (${{ matrix.os }})
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install Company Scout test dependency
-        run: python -m pip install -r skill/job-company-scout/scripts/requirements.txt
-
-      - name: Test Company Scout workflow
-        run: python -m unittest discover -s skill/job-company-scout/scripts -p 'test_*.py'
-
-      - name: Test release packaging and native installers
-        run: python -m unittest discover -s tests -p test_release.py
-
-      - name: Test browser channel native installers
-        run: python -m unittest discover -s tests -p test_browser_install.py
