@@ -10,6 +10,12 @@
 #   summary[]     Your bullets, kept verbatim and in order.
 #                 How to write them: data/stories/README.md.
 #
+#   cv_variants[] Optional whole-bullet alternatives you approved, used by
+#                 job-resume-refine for one posting at a time.
+#     replaces    Opening words of exactly one CV bullet of this role.
+#     focus       Posting terms this version answers, e.g. ["Python"].
+#     tex         The full bullet, raw LaTeX, as it should print.
+#
 #   url           Link to the work: label and href.
 #
 # Never invent metrics, ownership, or outcomes.

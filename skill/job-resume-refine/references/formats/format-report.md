@@ -13,6 +13,7 @@ the `miss:` line; the remaining fields are for the operator.
     preservation: roles {recovered}/{expected} · raw bullets {recovered}/{expected} · identity {PASS|FAIL} · education {PASS|FAIL} · employers {PASS|FAIL} · locations {PASS|FAIL}
     bullets: {expected} preserved byte-for-byte · roles: {expected} preserved in order
     summary: recomposed sentences 1+3 | base block kept | base has none
+    cv: v2 · headline {posting title | base} · variants {n} · order {base | reordered}
     skills: {count} visible tokens · {in} in · {out} out · ad terms {hit}/{total}
     page: {final pages}/{compiled baseline pages} · base PDF stale: {yes|no}
     parse: default {blocks recovered}/{blocks total} blocks, {terms matched}/{terms total} terms · layout {blocks recovered}/{blocks total} blocks, {terms matched}/{terms total} terms
@@ -28,18 +29,21 @@ and names the preserved source text.
 
 ## Changes
 
-List only permitted surfaces and verification repairs. Never report a dropped,
-reordered, reworded, or added bullet or role because those operations are
-forbidden.
+List only permitted surfaces and verification repairs. A variant swap or an
+in-role move is reported under its own row; a dropped, reworded, or added
+bullet, or a moved role, is forbidden and never appears.
 
-| change             | what                                 | why                                                                                            |
-| ------------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Skills             | `{term}` in/out/exact spelling       | supported requirement / ad-silent fit removal / supported alias                                |
-| Summary            | sentence `1` or `3`                  | supported requirement, truthful duration, or recent Fact proof                                 |
-| Technologies       | `{company}` · `{term}`               | role-specific `skills-by-company` or matching Fact evidence                                    |
-| title/date display | `{company}` · `{before}` → `{after}` | truthful source-grounded expansion preserving seniority, progression, endpoints, and precision |
-| extraction repair  | `{surface}` · `{diagnostic code}`    | demonstrated final-PDF extraction failure; source and visual checks rerun                      |
-| baseline issue     | `{source block}`                     | preserved base conflict; cannot be edited under this contract                                  |
+| change             | what                                   | why                                                                                            |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Headline           | `{before}` → `{after}`                 | posting title matches `positions` `{entry}`                                                    |
+| Bullet variant     | `{company}` · `{replaces}`             | variant `focus` covers `{required terms}`                                                      |
+| Bullet order       | `{company}` · `{moved bullet opening}` | prints required term `{term}`                                                                  |
+| Skills             | `{term}` in/out/exact spelling         | supported requirement / ad-silent fit removal / supported alias                                |
+| Summary            | sentence `1` or `3`                    | supported requirement, career duration, or recent Fact proof                                   |
+| Technologies       | `{company}` · `{term}`                 | role-specific `skills-by-company` or matching Fact evidence                                    |
+| title/date display | `{company}` · `{before}` → `{after}`   | truthful source-grounded expansion preserving seniority, progression, endpoints, and precision |
+| extraction repair  | `{surface}` · `{diagnostic code}`      | demonstrated final-PDF extraction failure; source and visual checks rerun                      |
+| baseline issue     | `{source block}`                       | preserved base conflict; cannot be edited under this contract                                  |
 
 Empty Changes → `_(none)_`.
 

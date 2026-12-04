@@ -54,8 +54,8 @@ extension beside the base PDF:
 
 Read, do not write: `data/experiences.yml`, `data/skills.yaml`,
 `data/skills-by-company.yml` when present, `data/languages.yaml`,
-`data/basics.yaml`, and `data/stories/*.md` frontmatter. Story bodies stay
-closed. An empty story deck is normal. `job-profile` is the interactive editor
+`data/basics.yaml`, `data/job_search.yaml` `positions`, and
+`data/stories/*.md` frontmatter. Story bodies stay closed. An empty story deck is normal. `job-profile` is the interactive editor
 for these files; refinement never opens a write prompt. Report the base PDF's
 page count and whether it is older than its `.tex`; neither fact replaces the
 compiled baseline.
@@ -100,7 +100,9 @@ restores them before returning (§7).
 
 Copy the base `.tex` to `{dir}/{stem}.tex` and apply `contract-refine.md` to
 the copy. The immutable inventory and block IDs were frozen in §2 and never
-change. After every edit to the copy — draft, humanization, fit, or repair —
+change; a variant swap replaces the expected text of its block ID and a move
+reorders block IDs inside one role. After every edit to the copy — draft,
+humanization, fit, or repair —
 refresh only the editable manifest entries, from source and Facts, never from
 PDF extraction.
 
