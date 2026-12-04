@@ -27,8 +27,11 @@ trigger browser fallback. The posting date is the route's `date` field: Ashby
 `publishedAt` (the last publication), Greenhouse `first_published`, Lever
 `createdAt`. For workplace type, prefer `workplaceType`; a Lever `unspecified`
 is `—`. On Ashby use `isRemote: true` only when that field is absent, and
-never infer onsite from `isRemote: false`. Greenhouse has no workplace type
-field.
+never infer onsite from `isRemote: false`. Greenhouse has no standard
+workplace field: read a `metadata[]` entry whose `name` is a workplace label
+(`Workplace Type`, `Work Model`, `Position open to remote`, case-insensitive)
+and map its `value` — remote or `true` → `Remote`, hybrid → `Hybrid`, onsite
+or office → `Onsite`, anything else → `—`. No such entry → `—`.
 
 Batches of 5, one URL at a time, same host serialized. Listed URLs only. No browser page means no browser-derived field; complete board API evidence can supply its structured facts.
 
