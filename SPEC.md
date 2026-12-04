@@ -23,18 +23,18 @@ arithmetic is the same on every host.
 
 Authoritative sources:
 
-| Topic                     | Source                                                                                                |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| File scan contract        | [`skill/job-resume-review/scripts/scan_cv.py`](skill/job-resume-review/scripts/scan_cv.py)            |
-| Score contract            | [`skill/job-resume-review/scripts/review_score.py`](skill/job-resume-review/scripts/review_score.py)  |
-| Rubric                    | [`skill/job-resume-review/references/rubric.md`](skill/job-resume-review/references/rubric.md)        |
-| Release packaging         | [`scripts/package_release.py`](scripts/package_release.py)                                            |
-| Claude connector review   | <https://claude.com/docs/connectors/building/review-criteria>                                         |
-| Claude submission         | <https://claude.com/docs/connectors/building/submission>                                              |
-| Claude file arguments     | <https://claude.com/docs/connectors/building/files>                                                   |
-| OpenAI plugin submission  | <https://developers.openai.com/plugins/deploy/submission>                                             |
-| OpenAI plugin package     | <https://developers.openai.com/plugins/build/plugins>                                                 |
-| OpenAI file parameters    | <https://developers.openai.com/apps-sdk/reference/>                                                   |
+| Topic                    | Source                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| File scan contract       | [`skill/job-resume-review/scripts/scan_cv.py`](skill/job-resume-review/scripts/scan_cv.py)           |
+| Score contract           | [`skill/job-resume-review/scripts/review_score.py`](skill/job-resume-review/scripts/review_score.py) |
+| Rubric                   | [`skill/job-resume-review/references/rubric.md`](skill/job-resume-review/references/rubric.md)       |
+| Release packaging        | [`scripts/package_release.py`](scripts/package_release.py)                                           |
+| Claude connector review  | <https://claude.com/docs/connectors/building/review-criteria>                                        |
+| Claude submission        | <https://claude.com/docs/connectors/building/submission>                                             |
+| Claude file arguments    | <https://claude.com/docs/connectors/building/files>                                                  |
+| OpenAI plugin submission | <https://developers.openai.com/plugins/deploy/submission>                                            |
+| OpenAI plugin package    | <https://developers.openai.com/plugins/build/plugins>                                                |
+| OpenAI file parameters   | <https://developers.openai.com/apps-sdk/reference/>                                                  |
 
 All external pages were read on 2026-11-27. Review rules change; re-read the
 submission pages before each submission.
@@ -53,16 +53,16 @@ submission pages before each submission.
 Each is a default chosen to make a one-day build possible. Change them here
 first; requirements below refer to them by ID.
 
-| ID  | Decision                | Default                                                                                                    | Why it matters                                                                                                                                  |
-| --- | ----------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-1 | Public endpoint         | `https://r1cco.com/job-kit-ai/mcp`, pages under `https://r1cco.com/job-kit-ai/`                            | OpenAI does not let a published plugin change its MCP URL without support. The apex already has DNS and TLS, so no new record or certificate.   |
-| D-2 | Code location           | A top-level `mcp/` directory in this repository                                                            | `package_release.py` ships only `LICENSE`, `skill/` and `scripts/`, so the server stays out of skill releases.                                  |
-| D-3 | Tools                   | `get_review_rubric`, `score_resume_review`, `scan_resume_url`, `scan_resume_file`                          | Tool names and schemas are scanned and approved by the directories. Later changes are held until re-approved.                                   |
-| D-4 | Authentication          | None                                                                                                       | No tool acts on a user account. Both directories accept unauthenticated servers.                                                                |
-| D-5 | Interactive UI          | None in release 1                                                                                          | A UI adds a content security policy, screenshots and extra review. It is the first follow-up.                                                   |
-| D-6 | Scan by public URL      | Included (`scan_resume_url`)                                                                               | Works on every MCP host and gives reviewers a testable path. Risk: a reviewer may read it as a general fetch tool. FR-6 limits it.              |
-| D-7 | Publisher identity      | Rafael Ricco, individual                                                                                   | OpenAI rejects a listing whose publisher name is not a verified identity.                                                                       |
-| D-8 | Per-address rate limit  | 120 requests per minute, burst 20                                                                          | Raised from 30 on 2026-11-27: Claude and ChatGPT call from shared provider addresses, so the limit is per provider, not per user. Not measured. |
+| ID  | Decision               | Default                                                                           | Why it matters                                                                                                                                  |
+| --- | ---------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-1 | Public endpoint        | `https://r1cco.com/job-kit-ai/mcp`, pages under `https://r1cco.com/job-kit-ai/`   | OpenAI does not let a published plugin change its MCP URL without support. The apex already has DNS and TLS, so no new record or certificate.   |
+| D-2 | Code location          | A top-level `mcp/` directory in this repository                                   | `package_release.py` ships only `LICENSE`, `skill/` and `scripts/`, so the server stays out of skill releases.                                  |
+| D-3 | Tools                  | `get_review_rubric`, `score_resume_review`, `scan_resume_url`, `scan_resume_file` | Tool names and schemas are scanned and approved by the directories. Later changes are held until re-approved.                                   |
+| D-4 | Authentication         | None                                                                              | No tool acts on a user account. Both directories accept unauthenticated servers.                                                                |
+| D-5 | Interactive UI         | None in release 1                                                                 | A UI adds a content security policy, screenshots and extra review. It is the first follow-up.                                                   |
+| D-6 | Scan by public URL     | Included (`scan_resume_url`)                                                      | Works on every MCP host and gives reviewers a testable path. Risk: a reviewer may read it as a general fetch tool. FR-6 limits it.              |
+| D-7 | Publisher identity     | Rafael Ricco, individual                                                          | OpenAI rejects a listing whose publisher name is not a verified identity.                                                                       |
+| D-8 | Per-address rate limit | 120 requests per minute, burst 20                                                 | Raised from 30 on 2026-11-27: Claude and ChatGPT call from shared provider addresses, so the limit is per provider, not per user. Not measured. |
 
 ## Functional requirements
 

@@ -10,13 +10,7 @@
   "homepage": "https://r1cco.com/job-kit-ai/",
   "repository": "https://github.com/rafaeelricco/job-kit-ai",
   "license": "MIT",
-  "keywords": [
-    "resume",
-    "cv",
-    "ats",
-    "job search",
-    "career"
-  ],
+  "keywords": ["resume", "cv", "ats", "job search", "career"],
   "extensions": {
     "com.openai": {
       "interface": {
@@ -25,9 +19,7 @@
         "longDescription": "Resume Check finds the problems in a resume file that a page view hides, before you apply. Attach a PDF or DOCX, or share a public link, and it reports scanned pages with no text layer, hidden text, contact details that appear only in a page header or footer, broken or private-use characters, text boxes, tables, images and oversized files. Each finding has a severity, and blocking defects are called out first.\n\nIt also scores the review. The assistant rates the resume against the Job Kit rubric: seven weighted criteria on a 0 to 4 scale, with bullets in the two most recent roles weighing double. Resume Check turns those ratings into a 0 to 100 score, applies the cap of 40 when a blocking defect is present, and reports how much of the rubric was assessed. With a job posting it also computes requirement alignment.\n\nResume Check needs no account and stores nothing: the file is deleted as soon as the report is built. The rubric is a designed framework, not an employer's applicant tracking score or a prediction of interview success.",
         "developerName": "Rafael Ricco",
         "category": "Productivity",
-        "capabilities": [
-          "Read"
-        ],
+        "capabilities": ["Read"],
         "websiteURL": "https://r1cco.com/job-kit-ai/",
         "supportURL": "https://r1cco.com/job-kit-ai/support/",
         "privacyPolicyURL": "https://r1cco.com/job-kit-ai/privacy/",
