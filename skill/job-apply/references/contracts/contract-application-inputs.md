@@ -54,7 +54,8 @@ Apply evaluates its own rule 0 before these shared rules; Prep starts at rule
 
 1. Rule 1 produced no PDF and `adapt_per_vacancy` is true → a leftover
    `scout/applications/{slug}/*_Resume.pdf` whose `match-report.md` prints
-   `verdict: **PASS**`.
+   `verdict: **PASS**` and a `cv: v2` line. A leftover without that line was
+   tailored under an older contract and produces no PDF for this rule.
 
 1. `base` under `cv/`; absent, unreadable, or empty →
    `cv/en-us-resume.pdf`.

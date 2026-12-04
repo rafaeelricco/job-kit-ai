@@ -2,7 +2,7 @@ name: Resume Check MCP
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "mcp/**"
       - "review-agent/**"

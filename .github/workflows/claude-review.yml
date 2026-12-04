@@ -1,15 +1,14 @@
 name: Claude review
 
-# Reviews each pull request once, when it opens or leaves draft, with the repo's
-# pr-review skill (.claude/skills/pr-review): parallel agents find candidates,
-# separate agents prove each one by running code, and only reproduced findings
-# are posted. Comment "/pr-review" on a PR to review its new head. Runs are
-# billed to the Claude subscription behind CLAUDE_CODE_OAUTH_TOKEN, so it skips
-# synchronize. Fork PRs never run: the agent executes PR code with broad tools.
+# Reviews a pull request on demand with the repo's pr-review skill
+# (.claude/skills/pr-review): parallel agents find candidates, separate agents
+# prove each one by running code, and only reproduced findings are posted.
+# Comment "/pr-review" on a PR to review its head. It never runs on its own, so
+# PRs don't wait behind it on the shared runner, and runs billed to the Claude
+# subscription behind CLAUDE_CODE_OAUTH_TOKEN happen only when asked. Fork PRs
+# never run: the agent executes PR code with broad tools.
 
 on:
-  pull_request:
-    types: [opened, ready_for_review]
   issue_comment:
     types: [created]
 

@@ -81,7 +81,7 @@ Use the source buffer when available, but explicit questionnaire values always
 win over extracted or template-provided proposals. Apply only confirmed values,
 explicit skips, and confirmed pack enablement choices.
 
-- Write all confirmed job-search (search and fact keys), basics, and collection (experiences, skills, projects, languages, education) fields.
+- Write all confirmed job-search (search and fact keys), basics, and collection (experiences, skills, projects, languages, education) fields. A write to an `experiences.yml` entry keeps its existing `cv_variants[]` verbatim.
 - On Edit, write confirmed LinkedIn/GitHub usernames (and derived URLs) into
   `data/profiles.yaml`.
 - Write empty values/lists for explicit skips where supported, except the

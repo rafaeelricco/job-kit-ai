@@ -13,6 +13,7 @@ For public repositories, require workflow approval for all external contributors
 ## Repository prerequisites and coverage
 
 - macOS and Windows installer verification is disabled under the VPS-only policy. Linux verification and the Python-version matrix remain.
+- Pull requests run one fast gate (Python 3.9, `scripts/test.sh --fast`, shell syntax, release types). The full Python matrix and the mutation stage (on 3.11 only) run in Release `verify` on the merged commit, before publish. Claude review runs only on a `/pr-review` comment.
 - Claude review needs administrator-provisioned bwrap, socat, and working unprivileged user namespaces; do not give workflow jobs sudo.
 
 ## Verification and activation

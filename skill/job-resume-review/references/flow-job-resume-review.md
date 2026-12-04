@@ -71,7 +71,8 @@ evidence under the rubric.
 
 ## Facts
 
-With a profile, corroborate CV claims against `data/experiences.yml`,
+With a profile, corroborate CV claims against `data/experiences.yml`
+(including a bullet printed verbatim from an entry's `cv_variants[].tex`),
 `data/skills.yaml`, `data/skills-by-company.yml` when present,
 `data/education.yaml`, and `data/stories/*.md` frontmatter. Without one,
 check internal consistency only. Check a stated years figure with
