@@ -169,8 +169,8 @@ Put an explicit `next:` action on every row:
   clears the wall in §5 or leaves it unfinished.
 - Dead → `none`.
 - Skipped → fix the named reason and rerun `/job-prep {slug}.md`. A
-  `possible duplicate` skip instead gets `/job-apply {other}.md` or set this
-  dossier `dropped` — never a rerun. A selection skip with no dossier says to
+  `possible duplicate` skip instead gets `/job-apply {other}.md` when
+  `{other}` is `new`, else set this dossier `dropped` — never a rerun. A selection skip with no dossier says to
   fix the URL-to-dossier mapping and rerun `/job-prep from-match`.
 
 ## Digest
