@@ -27,9 +27,12 @@ preamble.
 Every base role remains, in its original order. Before editing, freeze the
 complete ordered role and raw-bullet inventory with stable IDs in the expected
 manifest described by `contract-extraction.md`. Each raw LaTeX bullet block is
-copied byte-for-byte: no pool selection, reordering, rewriting, addition, or
-removal. Identity, education, employer, and location fields remain unchanged;
-truthful title/date display is the narrow exception described below. Only a
+copied byte-for-byte or replaced whole by one approved variant under the
+Bullet variant row below; nothing is rewritten, added, or removed, and bullets
+move only inside their own role. Identity, education, employer, and location
+fields remain unchanged; truthful title/date display and the Headline are the
+narrow exceptions described below. The Headline is its own manifest block
+(`headline`), separate from identity. Only a
 factual or `never_say` conflict is a base issue that makes the report `FAIL`.
 Style differences and process mentions already present in immutable content
 are preserved and do not become failures merely because they are stylistically
@@ -37,17 +40,19 @@ unwanted.
 
 The per-vacancy copy may change only these visible surfaces:
 
-| surface                    | permitted change                                                                                                                                                                                                                                                                                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Summary                    | Recompose sentences 1 and 3 under `./references/formats/format-summary.md`. Sentence 2 is the base's standing angle and stays byte-for-byte. The block remains exactly three sentences when the base has one.                                                                                                                                       |
-| Skills                     | Add or remove supported visible tokens and use the posting's exact spelling or acronym when it names the same Fact. There is no arbitrary token cap and no hidden or metadata coverage. Remove ad-silent tokens when fit requires it.                                                                                                               |
-| Technologies line          | Add an optional, visible, unbulleted `Technologies:` line immediately after a specific base role heading only for relevant terms missing from that role's existing text. Every token needs evidence identifying that specific role; same-employer jobs without a unique match receive no assignment. It is never a substitute for a missing bullet. |
-| title/date display         | Expand a printed title or date only when the expansion is truthful and source-grounded. Preserve seniority, progression, endpoints, and date precision; never change the employer, role order, or underlying Fact.                                                                                                                                  |
-| targeted extraction repair | A Unicode, ligature, text-separation macro, or per-vacancy preamble repair is allowed only after a demonstrated extraction failure. Preserve every bullet byte and the base design, then rerun source comparison, extraction, and visual review.                                                                                                    |
+| surface                    | permitted change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Headline                   | Replace only the title text after the name on the base line marked with a trailing `% headline` comment; the name, spacing, and layout on that line stay. Seniority gate first, on the raw posting title: a title holding a ladder word (staff, lead, principal, head, director, manager, architect, chief, vp, president, founding, distinguished, fellow, expert, level), a digit, a Roman numeral, or `L`/`E`/`IC` plus a digit keeps the base line. Otherwise cut the title at the first `,` or spaced separator (`-`, `–`, `—`, `\|`) and drop parentheticals; a remainder still holding `/`, `&`, `:`, or `@` keeps the base line. Fold case and treat hyphens and spaces alike, remove at most one leading `Senior`, `Sr.`, or `Sr`, and require whole-string equality with a `data/job_search.yaml` `positions` entry, itself folded the same way. Print that `positions` entry's spelling, prefixed `Senior` only when the posting title had the prefix and an `experiences.yml` `position` contains `Senior`. A `positions` entry that itself carries a seniority word passes only under the same `Senior` rule. Anything else, or a base without the marker, keeps the base line byte-for-byte. |
+| Summary                    | Recompose sentence 1, and sentence 3 when the base has three, under `./references/formats/format-summary.md`. Sentence 2 is the base's standing angle and stays byte-for-byte. The block keeps the base's sentence count: a two-sentence base never gains a third.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Skills                     | Print at most 20 supported visible tokens: posting-named supported terms first (required before preferred), then `skills.yaml` `primary[]`, then other tokens in `skills.yaml` file order until the cap. Use the posting's exact spelling or acronym when it names the same Fact. No hidden or metadata coverage. Keep the base category rows; a row left empty is dropped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Bullet variant             | Replace one base bullet whole with the `tex` of an `experiences.yml` `cv_variants[]` entry. The entry's role maps to a base role heading only when its `company` and `date` both equal that heading's; zero or several matches skip it. `replaces` must be a case-sensitive prefix of exactly one frozen §2 base bullet's visible text (item macro stripped, whitespace folded) in that role, never of the working copy. `tex` is the bullet body in the base's own item macro. A variant is eligible only when its visible text has no `never_say` hit and no process count, and every number in it appears in the replaced bullet or in a verified `kind: outcome` `impact_numbers` entry. Choose an eligible variant when its visible text prints more of the posting's supported required terms than the base bullet, matched by the evaluator's whole-word case-folded rule; among several for one bullet, take the one printing most, then the first in file order. Inside one role, bullets that print a supported required term move first, keeping their relative order. A variant that is skipped for any reason is reported, never a `FAIL`.                                                    |
+| Technologies line          | Add an optional, visible, unbulleted `Technologies:` line immediately after a specific base role heading only for relevant terms missing from that role's existing text. Every token needs evidence identifying that specific role; same-employer jobs without a unique match receive no assignment. It is never a substitute for a missing bullet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| title/date display         | Expand a printed title or date only when the expansion is truthful and source-grounded. Preserve seniority, progression, endpoints, and date precision; never change the employer, role order, or underlying Fact.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| targeted extraction repair | A Unicode, ligature, text-separation macro, or per-vacancy preamble repair is allowed only after a demonstrated extraction failure. Preserve every base or approved-variant bullet byte and the base design, then rerun source comparison, extraction, and visual review.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Nothing else in the source changes. Only the targeted extraction repair above
 may change macros, preamble mappings, or text separation in the vacancy copy.
-It cannot change raw bullet bytes, margins, font size, page-size or page-break
+It cannot change base or variant bullet bytes, margins, font size, page-size or page-break
 commands, headings, education, employer/location fields, or the overall design.
 No hidden
 text, PDF metadata, white-on-white text, or other invisible ATS coverage
@@ -60,6 +65,8 @@ Every new or changed visible token traces to a readable Fact source:
 | source                                    | supplies                                                                                           |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `data/experiences.yml`                    | immutable roles, dates, titles, and canonical bullet claims                                        |
+| `data/experiences.yml` `cv_variants[]`    | operator-approved whole-bullet alternatives, each tied to one base bullet of its role              |
+| `data/job_search.yaml` `positions`        | the only titles a Headline may print                                                               |
 | `data/skills.yaml`                        | global skill Facts for the Skills block                                                            |
 | `data/skills-by-company.yml` when present | optional company-to-skill evidence for a role's Technologies line or role-specific wording         |
 | `data/languages.yaml`                     | language tokens and printed levels                                                                 |
@@ -73,9 +80,12 @@ conflicting employer association cannot be assigned to a role. A story with a
 own project or work in Summary sentence 3 and never becomes a role bullet or
 employer claim. A new number reaches the page only through story frontmatter
 `impact_numbers` with `kind: outcome` and `verified` other than `unverified`.
-Process counts never become new prose or outcomes. Years-of-X comes from
-`job-match/scripts/years.py` over the dates of the supporting roles; never
-invent it. `never_say` is a run-global ban. No source authorizes inventing a
+Process counts never become new prose or outcomes. The Summary's duration is
+career years: the larger of `job-match/scripts/years.py` over every
+`experiences.yml` role and the figure the base Summary prints. When
+`years.py` returns `null` or leaves a date unparsed, keep the base figure, or
+print none when the base has none. Never print a per-skill or per-discipline
+duration. `never_say` is a run-global ban. No source authorizes inventing a
 role, title, employer, date, location, number, skill, or outcome.
 
 ## Six ATS steps
@@ -87,14 +97,15 @@ role, title, employer, date, location, number, skill, or outcome.
 2. **Resolve evidence and placement.** Map each supported term to the Fact
    that proves it and, for role-specific placement, to the matching role or
    story under "Claims and evidence". Place visible exact terms only on the
-   Summary, Skills, or Technologies-line surfaces above; ambiguous
-   associations stay unassigned.
+   surfaces in the table above; Headline, Bullet variant, and in-role order
+   changes also place or move terms. Ambiguous associations stay unassigned.
 3. **Prioritize coverage.** Add missing supported required terms first, then
    missing supported preferred terms. Repeating a supported term in Skills and
    work history is meaningful when it reflects the same evidence. Do not stuff
    terms or add unsupported aliases.
 4. **Preserve truthful identity.** A title or date display expansion may make
-   a supported term visible only under the title/date row above. The Summary
+   a supported term visible under the title/date row above, and a Headline
+   only under its row. The Summary
    remains three sentences, sentence 2 remains fixed, and humanization is
    limited to sentences 1 and 3 while preserving every claim, the
    three-sentence shape, and every exact term or acronym selected for coverage.
@@ -123,9 +134,10 @@ or a role-specific Technologies line when the evidence supports that placement.
 
 The compiled base page count is the ceiling, and fitting uses only the
 editable surfaces above. When the edited copy is too long, remove ad-silent
-Skills tokens first, then shorten editable Summary sentences 1 and 3 without
-changing their claims. Remove optional additions in preferred before required
-order and report any dropped term as a coverage gap. A missing requirement
+Skills tokens first, then shorten editable Summary sentences without changing
+their claims, then revert bullet variants that cover only preferred terms,
+then the rest. Remove optional additions in preferred before required order
+and report any dropped term or reverted variant as a coverage gap. A missing requirement
 alone does not fail an otherwise fitting PDF; `FAIL` applies when the allowed
 edits cannot satisfy the page ceiling or another contract check fails.
 
@@ -136,23 +148,29 @@ fixed when the relevant surface is editable; a base issue is reported as
 `FAIL` and remains preserved.
 
 1. the untouched source snapshot and final source agree on every immutable
-   role, employer, location, education, heading, and raw bullet byte; any
-   title/date display expansion is checked against source Facts and preserves
+   role, employer, location, education, heading, and raw bullet byte, except a
+   bullet replaced whole by an approved variant's `tex` and the `headline`
+   block; any title/date
+   display expansion is checked against source Facts and preserves
    seniority, progression, endpoints, and precision
-2. every editable claim and token has a Fact source, matching role where
-   role-specific, and no `never_say` hit
-3. every role remains in original order and has its original raw bullets
-4. Summary is exactly three sentences when the base has a Summary; sentence 2
-   is byte-for-byte unchanged
-5. selected supported exact posting terms are visible only in permitted
+2. every editable claim and token, and every swapped variant's text, has a
+   Fact source, matching role where role-specific, and no `never_say` hit
+3. every role remains in original order and has its original raw bullet count,
+   each block being the base bytes or one approved variant of that block
+4. the Headline is the base line byte-for-byte, or exactly the `positions`
+   spelling the Headline row derives, with `Senior` only when an
+   `experiences.yml` `position` contains it
+5. Summary keeps the base's sentence count; sentence 2 is byte-for-byte
+   unchanged
+6. selected supported exact posting terms are visible only in permitted
    surfaces, with required coverage prioritized before preferred coverage;
    omitted terms are reported as coverage gaps
-6. compiled pages do not exceed the compiled baseline; no `Overfull \vbox` warning
-7. final evaluator returns `PASS` in both modes and its PDF hash matches the
+7. compiled pages do not exceed the compiled baseline; no `Overfull \vbox` warning
+8. final evaluator returns `PASS` in both modes and its PDF hash matches the
    final PDF
-8. final rendered pages pass visual review; extraction warnings are recorded
+9. final rendered pages pass visual review; extraction warnings are recorded
    even when the verdict is `PASS`
-9. no new salary, sponsorship, visa, notice, route, process count, or
-   unsupported eligibility claim is introduced; immutable base occurrences are
-   preserved and only factual or `never_say` conflicts are reported as base
-   issues
+10. no new salary, sponsorship, visa, notice, route, process count, or
+    unsupported eligibility claim is introduced; immutable base occurrences are
+    preserved and only factual or `never_say` conflicts are reported as base
+    issues

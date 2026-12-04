@@ -54,8 +54,8 @@ extension beside the base PDF:
 
 Read, do not write: `data/experiences.yml`, `data/skills.yaml`,
 `data/skills-by-company.yml` when present, `data/languages.yaml`,
-`data/basics.yaml`, and `data/stories/*.md` frontmatter. Story bodies stay
-closed. An empty story deck is normal. `job-profile` is the interactive editor
+`data/basics.yaml`, `data/job_search.yaml` `positions`, and
+`data/stories/*.md` frontmatter. Story bodies stay closed. An empty story deck is normal. `job-profile` is the interactive editor
 for these files; refinement never opens a write prompt. Report the base PDF's
 page count and whether it is older than its `.tex`; neither fact replaces the
 compiled baseline.
@@ -100,9 +100,11 @@ restores them before returning (§7).
 
 Copy the base `.tex` to `{dir}/{stem}.tex` and apply `contract-refine.md` to
 the copy. The immutable inventory and block IDs were frozen in §2 and never
-change. After every edit to the copy — draft, humanization, fit, or repair —
-refresh only the editable manifest entries, from source and Facts, never from
-PDF extraction.
+change; a variant swap replaces the expected text of its block ID, a move
+reorders block IDs inside one role, and a Headline swap replaces the expected
+text of the `headline` block. After every edit to the copy — draft,
+humanization, fit, or repair — refresh the editable entries and re-sequence
+block IDs after any move, from source and Facts, never from PDF extraction.
 
 Load `./references/formats/format-summary.md` before drafting the Summary.
 
@@ -110,11 +112,12 @@ Load `./references/formats/format-summary.md` before drafting the Summary.
 
 Load `job-humanize` and obey it end-to-end once, with `Surface: summary`.
 Paste `contract-refine.md` verbatim as `CONTRACT`. The `DRAFT` is Summary
-sentences 1 and 3, including any selected exact terms and acronyms; those
+sentence 1, and sentence 3 when the base has three, including any selected exact terms and acronyms; those
 terms must remain in the returned text. Sentence 2, role fields, bullets,
 Skills tokens, headings, and Technologies lines stay out of the rewrite. If
-no Summary was present in the base, skip this surface. Raw bullet bytes are
-immutable, so there is no bullet humanization pass.
+no Summary was present in the base, skip this surface. The model never
+authors a bullet: variants come verbatim from `experiences.yml`, so there is
+no bullet humanization pass.
 
 ## 6. Compile, fit, and verify
 
