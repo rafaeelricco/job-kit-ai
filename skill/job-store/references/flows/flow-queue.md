@@ -23,5 +23,7 @@ passes clause 7 on a stop.
 
 Clause 5 is the only company+title comparison in the kit; identity stays the
 normalized `url`. A caller may state a retry exception for clause 3 or a
-proceed exception for clause 5; clauses 1, 2, 4, 6, and 7 have none. `unknown`
+proceed exception for clause 5 that covers only a `new` sibling; a sibling that
+is `applied`, `interview`, `offer`, or pending per clause 3 fails clause 5 under
+every invocation; clauses 1, 2, 4, 6, and 7 have none. `unknown`
 eligibility is printed, never a drop: the consumer names it in its package.
