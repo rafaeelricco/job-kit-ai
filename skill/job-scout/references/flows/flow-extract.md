@@ -1,7 +1,8 @@
 # Job scout — extract
 
-For every selected-profile board API candidate (`board_api_branch: true`),
-retain the complete JD in run-local context for Match. When `api_evidence.job`
+For every candidate, retain the complete JD in run-local context: Match reads
+it, and persist writes it as the dossier's `## Posting`
+(`job-store/references/schemas/schema-dossier.md` "Posting body"). When `api_evidence.job`
 is present, build the body from its description fields, converting HTML to
 ordered text while retaining headings, lists, links, and section order:
 
@@ -18,8 +19,9 @@ truncated, or the supplied body is visibly clipped, open only that candidate's
 posting URL in the browser and expand/read the complete posting. This is a
 posting-only fallback, not another search. For a candidate found through the
 board-listing browser fallback with no API job object, its posting page supplies
-the full JD. Never put the raw body in the persisted dossier or Verified
-schema. If the browser body is absent or still truncated, use
+the full JD. The body never enters the Verified schema; it travels beside the
+row as `posting` and is persisted only as `## Posting`. If the browser body is
+absent or still truncated, use
 `status=uncertain` and copy no partial facts.
 
 Missing optional API date, pay, or geography fields remains `—` and does not
@@ -40,7 +42,7 @@ complete API JD, open the full posting before copying:
 expand every collapsed or truncated block ("read more" / "show more" /
 accordions) and scroll to the end.
 This includes rows discovered through the board-listing browser fallback.
-For branch rows, keep the complete browser source body for matching.
+Keep the complete source body for every row, branch or not.
 A JD still truncated after expansion → `status=uncertain`, never partial facts.
 
 A posting that redirects to another posting → replace the row's URL with the
@@ -63,11 +65,11 @@ folded URL so the dossier the aggregator URL owns keeps its filename and log.
 A family host with any other path (a board root or listing) stays in
 `apply_url` only; the row's URL is unchanged.
 
-`### Verified`: search columns plus schema Posting facts keys except `eligibility`, `ats`, `match_score`, `match_decision`, and `match_confidence`, and `status_reason`, `role_snapshot`, `role_do`, `role_must`. `eligibility_evidence` is the one printed sentence that says where the hire may live or be employed from (`Remote, anywhere in Canada`, `must reside in South America`); `—` when none is printed. Never compose it from two places.
+`### Verified`: search columns plus `status`, `status_reason`, and the `job-store/scripts/validate_extract.py` keys (`seniority`, `work_model`, `location`, `years_experience`, `work_auth`, `hiring_route`, `eligibility_evidence`, `salary`, `equity`, `required_skills`, `jd_date`, `apply_url`). These are run-local inputs to gate, rank, and match; persist writes only the schema-dossier frontmatter and `## Posting`. `eligibility_evidence` is the one printed sentence that says where the hire may live or be employed from (`Remote, anywhere in Canada`, `must reside in South America`); `—` when none is printed. Never compose it from two places.
 
-Before gate, run `job-store/scripts/validate_extract.py` from the job-store skill root — launcher as `job-store/references/schemas/schema-dossier.md` "URL normalize" — with `{"rows": [<one object per Verified row, url plus every Posting facts key>]}` on stdin. It prints `{"rows": [{"url", "errors": [...]}]}` in the same order, or `{"validate_error": …}` with exit 1. A row with a non-empty `errors` list → Gaps `extract invalid: {first error}`, drop; the remaining rows continue. A `validate_error` or unreadable script → name it and end; write nothing this run.
+Before gate, run `job-store/scripts/validate_extract.py` from the job-store skill root — launcher as `job-store/references/schemas/schema-dossier.md` "URL normalize" — with `{"rows": [<one object per Verified row, url plus every Verified key above>]}` on stdin. It prints `{"rows": [{"url", "errors": [...]}]}` in the same order, or `{"validate_error": …}` with exit 1. A row with a non-empty `errors` list → Gaps `extract invalid: {first error}`, drop; the remaining rows continue. A `validate_error` or unreadable script → name it and end; write nothing this run.
 
-`status` ∈ `live` | `dead` | `uncertain`. Copy printed names. `required_skills` from the requirements section; never a closed bag; never intersect the profile. Role cells per `job-store/references/schemas/schema-dossier.md`.
+`status` ∈ `live` | `dead` | `uncertain`. Copy printed names. `required_skills` from the requirements section; never a closed bag; never intersect the profile.
 
 `dead` is decided at the first page read, on the same signals `job-apply` closes
 on: an HTTP 404, a page that prints not found, expired, filled, withdrawn, or

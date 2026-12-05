@@ -11,9 +11,9 @@ Use `./references/schemas/schema-state.md` for the output schema.
 1. Open only the files the brief names; run no script, write no file. That JSON, policy text, and the MatchResult schema are the whole evidence set.
 2. For each JobProfile emit one MatchResult.
 
-3. Fill `score_breakdown` per contract; unscored factor → JSON `null`. Leave
-   `primary_stack`, `experience`, and `role_type` `null`, and
-   `match_score`, `decision`, and `confidence` at their zero values — the caller
-   computes them.
-4. Every `strengths` / `gaps` / `blockers` item quotes a token from the two JSON objects.
-5. Emit the JSON array, then stop.
+3. Fill `score_breakdown` cells per contract **Evidence cells**; unscored factor →
+   JSON `null`. Leave `primary_stack`, `experience`, and `role_type` `null` — the
+   caller derives them.
+4. Emit `risks` as `[]`; review adds risks from the posting excerpt.
+5. Never emit `level` or `reasons` — the caller classifies.
+6. Emit the JSON array, then stop.

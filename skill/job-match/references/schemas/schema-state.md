@@ -85,25 +85,26 @@ Extractor output. Unknown → `null` or `[]`. Copy printed tokens only.
   "preferred_skills": [],
   "languages_required": [],
   "languages_preferred": [],
-  "domain": null
+  "domain": null,
+  "quotes": {}
 }
 ```
 
-Store excerpts arrive with the Posting-facts keys, `url` / `company` / `title`, and `scout_score` already copied by `job-store/scripts/slice_store.py` (`—` → `null`). Human-language names printed under **Must have** → `languages_required` as `{name, level}` (`level` null when unprinted); "advantage" / nice-to-have → `languages_preferred` the same way. Programming languages stay in `required_skills`. Other `preferred_skills` / `domain` from `## The role` only when printed.
+Store excerpts arrive with `first_seen`, `posting` (the dossier's `## Posting` text), `incomplete`, and a `job` holding `url` / `company` / `title`, `eligibility` / `eligibility_evidence`, and `scout_score: null`, copied by `job-store/scripts/slice_store.py` (`—` → `null`). Every other key is extracted from `posting`. Human-language names printed as required → `languages_required` as `{name, level}` (`level` null when unprinted); "advantage" / nice-to-have → `languages_preferred` the same way. Programming languages stay in `required_skills`. Other `preferred_skills` / `domain` only when printed. `quotes` maps each `required_skills` / `preferred_skills` term to its posting sentence per `./references/workers/worker-extract.md`. `first_seen` stays on the excerpt for **order**; it is not a JobProfile key.
 
 ## MatchResult
 
-Matcher output.
+Matcher output. `level` and `reasons` stay `null` until `scripts/score.py` fills
+them per `./references/contracts/contract-match.md` **Fit levels**; `risks` items
+are `{text, quote}`; the matcher emits `[]` and only a review `match` correction
+adds them.
 
 ```json
 {
   "url": "",
-  "match_score": 0,
-  "decision": "skip",
-  "confidence": 0.0,
-  "blockers": [],
-  "strengths": [],
-  "gaps": [],
+  "level": null,
+  "reasons": null,
+  "risks": [],
   "score_breakdown": {
     "primary_stack": null,
     "experience": null,

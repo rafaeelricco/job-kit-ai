@@ -7,7 +7,7 @@ Use the resolved root for all paths below.
    `scout/jobs/` is absent, say no dossiers have persisted yet and stop; creating
    them is job-scout persist. If present but unreadable, stop and name the path.
 2. Read `./references/formats/format-views.md` and glob `scout/jobs/`.
-3. Print `score`, `bucket`, and posting facts as they sit on disk. This route is
-   read-only: do not calculate a score, re-derive `bucket`, or open a posting URL
-   to refresh a field.
+3. Print `eligibility` and `## Posting` as they sit on disk. This
+   route is read-only: do not calculate a score, derive a stored key, or open a
+   posting URL to refresh a field.
 4. Deliver in the shape `format-views.md` picks.

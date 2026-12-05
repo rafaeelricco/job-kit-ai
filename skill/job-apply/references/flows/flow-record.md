@@ -57,9 +57,10 @@ A released non-`new` duplicate uses:
 
 `- {YYYY-MM-DD} · applied via {channel} · was {status} — job-apply`
 
-For a new dossier, use the schema's nine frontmatter keys, set `first_seen` and
-`last_seen` to today, use the normalized URL, `channel` from the ad line, `score: —`, and
-`bucket: unbucketed`. Its body is exactly:
+For a new dossier, use the schema's eight required frontmatter keys plus
+`incomplete: true`: set `first_seen` and `last_seen` to today, use the
+normalized URL, `channel` from the ad line, and `source: operator`. Its body is
+exactly:
 
 ```markdown
 # {company} — {title}
@@ -74,8 +75,9 @@ For a new dossier, use the schema's nine frontmatter keys, set `first_seen` and
 {same-session record or later-session placeholder}
 ```
 
-Do not fabricate Verdict, Posting facts, The role, or Provenance, and add no
-frontmatter key beyond the nine. Where the operator found the posting is not
+Do not fabricate `## Posting` or any gate key, and add no frontmatter key
+beyond those. A later `/job-scout` search that finds this URL live fills `## Posting` and
+drops `incomplete`; `refresh` reads only `status: new` dossiers, so it skips this one. Where the operator found the posting is not
 recorded.
 
 ## Later-session record

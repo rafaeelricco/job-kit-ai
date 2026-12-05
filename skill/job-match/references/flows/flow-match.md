@@ -39,7 +39,7 @@ leftover tokens, or two selectors → stop.
 
 1. No selector and the message already holds a posting body (role text or structured facts — not a lone company/title token) → one candidate: that body. Never fetch.
 2. A dossier filename → `select` = that file under `scout/jobs/`. Use its stored
-   snapshot, never fetch; status and dead-log filters do not apply.
+   `## Posting`, never fetch; status and dead-log filters do not apply.
 3. `all`, or `--exclude` with no selector → `select: "all"`: every parseable dossier except `dropped` and dead-by-log, minus `--exclude` statuses.
 4. Empty → `select: "new"`: frontmatter `status:` = `new`, not dead-by-log, minus `--exclude` statuses.
 
@@ -51,10 +51,12 @@ Zero dossiers → `No dossiers to match.` and end.
 
 ## Eligibility
 
-For store sources, run MatchingPolicy's eligibility filters on the `filter` rows
-and CandidateProfile. Record the first hit in `state.blocked` and pass only
-the surviving excerpts to scoring. For a pasted posting, run those same filters
-on the JobProfile after extraction, before the required language filter.
+For store sources, run the stored-`eligibility` filter on the `filter` rows and
+CandidateProfile first; record a hit in `state.blocked` and drop that excerpt.
+Then run the remaining MatchingPolicy eligibility filters (place, work model,
+authorization, hiring route) on each JobProfile after extraction from its
+`posting`, before the required language filter — the same order as a pasted
+posting. Record the first hit in `state.blocked`.
 
 ## score
 
@@ -62,21 +64,23 @@ Load `./references/flows/flow-score.md` for the launcher and the shared extracti
 language filter, matching, scoring, and review steps. Keep the resulting JobProfiles
 and MatchResults in `state.jobs` and `state.matches`.
 
-Review a row when `match_score >= 75`, it carries a `match_uncertain` list, or
-`confidence < 0.7` and `match_score >= 60`. Send language blocks to `state.blocked`.
+Review every `perfect_fit` and `strong` row and any row carrying a
+`match_uncertain` list. Report a Perfect fit or Strong row only once its review
+completed (`APPROVED`, or a correction rescored); a failed review sends the row
+to Gaps, never to a lower level. Send language blocks to `state.blocked`.
 For an initial TypeSafe invocation failure, print its `match_error` or stderr
 if stdout is not JSON, and end. If every row returned `match_error`, print the
 first error and end. Otherwise send failed rows to `state.gaps` and continue.
 
 ## order
 
-Order valid matches by final `match_score` descending. Preserve candidate order
-for equal scores.
+Order valid matches by contract **Fit levels** report order, reading `first_seen`
+from each store excerpt.
 
 ## select
 
 Apply `--top <n>` after validation and ordering. With no modifier, retain every
-valid match. Only retained rows at or above `possible_match` proceed to advise;
+valid match. Only retained Perfect fit, Strong, and Medium rows proceed to advise;
 the rest are reported without guidance.
 
 ## advise
@@ -110,9 +114,13 @@ gaps with URL or path and reason. Keep the scored match and any valid peer outpu
 
 ## report
 
-Use the prompt scaffold when supplied. Otherwise retain title, company, URL,
-and first strength, then, for rows advise covered, add held requirements, requirements not evidenced by
+Use the prompt scaffold when supplied. Otherwise group rows in order under
+`### Perfect fit`, `### Strong`, `### Medium`, `### Low`, and `### Insufficient info`,
+omitting empty groups. Per row print title, company, URL, then `Held:`, `Missing:`,
+`Factors:`, and `Risks:` lines from `reasons`, each item with its posting quote verbatim (an
+unverified quote prints `not quoted`; a factor prints its name and `printed` text,
+e.g. `seniority — one step from "Staff"`). For rows advise covered, add held requirements, requirements not evidenced by
 the thin match profile, unresolved requirements, and exact priority roles.
 Add achievement citations and primary next actions. Each link must include an exact source field location (file, role/project identifier, field index) and a verbatim contiguous excerpt from validated sources, inline or in a source legend. Do not ellipsize quoted text or cite only an employer/source ID. Verify these citations before sending the final report.
 
-Thin-profile held/not_evidenced/unknown stays separately labeled and is not overridden by narrative evidence. CV visibility remains unassessed. Report only actual script-computed scores; do not add hypothetical scores or hand-calculated score gains. Missing/invalid richer evidence preserves the old report and states `Achievement evidence unavailable`. Invalid guidance prints `Resume guidance unavailable`. Keep raw worker/state JSON hidden and cleanup within the existing temp lifecycle. End.
+Thin-profile held/not_evidenced/unknown stays separately labeled and is not overridden by narrative evidence. CV visibility remains unassessed. Never print a number for a match: no score, percentage, or hypothetical level change. Missing/invalid richer evidence preserves the old report and states `Achievement evidence unavailable`. Invalid guidance prints `Resume guidance unavailable`. Keep raw worker/state JSON hidden and cleanup within the existing temp lifecycle. End.

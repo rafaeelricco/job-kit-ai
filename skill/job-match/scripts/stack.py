@@ -2,9 +2,9 @@
 """Scout rank score: the 0–10 share of a posting's required skills held.
 
 The one scout ``score`` rule (``job-scout/references/flows/flow-rank.md``).
-Covered is ``models.direct_skill_hold`` and rounding is ``score.half_up``, the
-same rule the match scorer's ``primary_stack`` uses, so the two never disagree
-on what a profile skill covers.
+Covered is ``models.direct_skill_hold``, the same rule the match scorer's
+``primary_stack`` and fit levels use, so the two never disagree on what a
+profile skill covers. Rounding is ``half_up`` below.
 
 stdin: ``{"skills": ["React.js", ...], "jobs": [{"url": "...",
 "required_skills": ["React", ...] | "React, Go" | "—"}, ...]}``. A string is the
@@ -15,11 +15,24 @@ skill list is empty. Malformed input → ``{"stack_error": "..."}`` with exit 1.
 """
 
 import json
+import math
 import sys
 from typing import Dict, List, Sequence
 
 from models import direct_skill_hold
-from score import half_up
+
+
+def half_up(value: float) -> int:
+    """Round half away from zero, exactly for every finite float.
+
+    Subtracting the floor is exact across the whole range, unlike adding 0.5
+    and truncating, which ties-to-even once the float spacing reaches 1.0.
+    """
+    floor = math.floor(value)
+    remainder = value - floor
+    if value >= 0:
+        return floor + 1 if remainder >= 0.5 else floor
+    return floor + 1 if remainder > 0.5 else floor
 
 
 def string_list(name: str, value: object) -> List[str]:

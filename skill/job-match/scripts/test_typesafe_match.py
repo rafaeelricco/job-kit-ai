@@ -334,9 +334,7 @@ class MatchTests(unittest.TestCase):
                     "language": None,
                     "preferences": 0,
                 },
-                "strengths": ["Python", "React"],
-                "gaps": ["Go"],
-                "blockers": [],
+                "risks": [],
             },
         )
 
@@ -346,8 +344,43 @@ class MatchTests(unittest.TestCase):
         [scored] = score_all({"candidate": CANDIDATE, "jobs": [JOB], "matches": rows})
         self.assertNotIn("score_error", scored)
         self.assertNotIn("evidence_dropped", scored)
-        # 17 + 20 + 15 + 15 + 5 + 0 = 72 of 90 scored weight → 80.
-        self.assertEqual((scored["match_score"], scored["decision"]), (80, "strong_match"))
+        # One required skill (Go) is not held: one miss caps the row at medium.
+        self.assertEqual(scored["level"], "medium")
+        self.assertEqual(
+            [item["term"] for item in scored["reasons"]["missing"]], ["Go"]
+        )
+        for retired in ("match_score", "decision", "confidence"):
+            self.assertNotIn(retired, scored)
+
+    def test_rows_reach_strong_only_with_verified_posting_quotes(self):
+        """Without the posting text nothing is quote-verified: best is medium."""
+        posting = "We need Python services. You will build React screens."
+        job = dict(
+            JOB,
+            required_skills=["Python", "React"],
+            quotes={
+                "Python": "We need Python services.",
+                "React": "You will build React screens.",
+            },
+        )
+        _, post = replying(ANSWERS)
+        rows = run([job], post)
+        payload = {"candidate": CANDIDATE, "jobs": [job], "matches": rows}
+        [unquoted] = score_all(payload)
+        self.assertEqual(unquoted["level"], "medium")
+        [quoted] = score_all(dict(payload, postings={"u": posting}))
+        # Preferences 0 keeps it off perfect_fit.
+        self.assertEqual(quoted["level"], "strong")
+        self.assertEqual(
+            [item["quote"] for item in quoted["reasons"]["held"]],
+            ["We need Python services.", "You will build React screens."],
+        )
+
+    def test_request_never_sends_posting_quotes(self):
+        """Quotes are verbatim posting text; TypeSafe needs none of it."""
+        job = dict(JOB, quotes={"Python": "Python required."})
+        body = typesafe_match.request(CANDIDATE, job)
+        self.assertNotIn("quotes", body["state"]["job"])
 
     def test_no_required_skills_leaves_stack_unscored(self):
         _, post = replying(ANSWERS)
@@ -368,8 +401,8 @@ class MatchTests(unittest.TestCase):
         [scored] = run([JOB], confident)
         self.assertEqual(scored["score_breakdown"]["preferences"], 0)
 
-    def test_collapsed_cells_lower_the_rows_scored_confidence(self):
-        """What makes `flow-match.md`'s `confidence < 0.7` re-check fire."""
+    def test_collapsed_cells_are_named_on_match_uncertain(self):
+        """What makes `flow-match.md`'s `match_uncertain` review fire."""
         unsure = dict(
             ANSWERS,
             seniority={"type": "choice", "choice": "same", "confidence": 0.31},
@@ -379,16 +412,29 @@ class MatchTests(unittest.TestCase):
                 "confidence": 0.29,
             },
         )
-        rows = {}
+        _, post = replying(unsure)
+        [row] = run([JOB], post)
+        self.assertEqual(row["match_uncertain"], ["seniority", "location"])
+        self.assertIsNone(row["score_breakdown"]["seniority"])
+        self.assertIsNone(row["score_breakdown"]["location"])
+        [scored] = score_all({"candidate": CANDIDATE, "jobs": [JOB], "matches": [row]})
+        self.assertEqual(scored["match_uncertain"], ["seniority", "location"])
+
+    def test_a_collapsed_seniority_can_yield_insufficient_info(self):
+        """With no roles or years, seniority is the only core cell left; once it
+        collapses nothing core is known, so the level is insufficient_info."""
+        bare = {k: v for k, v in CANDIDATE.items() if k not in ("roles", "years_experience")}
+        unsure = dict(
+            ANSWERS,
+            seniority={"type": "choice", "choice": "same", "confidence": 0.31},
+        )
+        levels = {}
         for name, answers in (("sure", ANSWERS), ("unsure", unsure)):
             _, post = replying(answers)
-            [scored] = score_all(
-                {"candidate": CANDIDATE, "jobs": [JOB], "matches": run([JOB], post)}
-            )
-            rows[name] = scored
-        self.assertGreater(rows["sure"]["confidence"], rows["unsure"]["confidence"])
-        self.assertGreaterEqual(rows["sure"]["confidence"], 0.7)
-        self.assertLess(rows["unsure"]["confidence"], 0.7)
+            rows = match_all(Payload.from_json({"candidate": bare, "jobs": [JOB]}), post)
+            [scored] = score_all({"candidate": bare, "jobs": [JOB], "matches": rows})
+            levels[name] = scored["level"]
+        self.assertEqual(levels, {"sure": "medium", "unsure": "insufficient_info"})
 
     def test_a_collapsed_cell_is_named_on_the_row(self):
         """What makes `flow-match-gate.md`'s re-review fire when `0.9` cannot."""
@@ -402,10 +448,10 @@ class MatchTests(unittest.TestCase):
         [scored] = score_all(
             {"candidate": CANDIDATE, "jobs": [JOB], "matches": [row]}
         )
-        # A lone 5-point collapse leaves `confidence` at or above 0.9, so the
-        # list is the only signal the gate has.
+        # A lone domain collapse leaves the level unchanged, so the list is the
+        # only signal the gate has.
         self.assertEqual(scored["match_uncertain"], ["domain"])
-        self.assertGreaterEqual(scored["confidence"], 0.9)
+        self.assertEqual(scored["level"], "medium")
         _, confident = replying(ANSWERS)
         [sure] = run([JOB], confident)
         self.assertNotIn("match_uncertain", sure)
@@ -422,7 +468,14 @@ class MatchTests(unittest.TestCase):
         unknown = next(
             option for option in SENIORITY.options if option.points is None
         )
-        self.assertNotIn("candidate", unknown.criterion)
+        self.assertIn("off the ladder", unknown.criterion)
+
+    def test_no_candidate_ladder_token_is_unknown_not_further(self):
+        """contract-match.md Seniority: no candidate position prints a ladder
+        token → `—`; "further" (0, a hard Low) needs a printed token."""
+        options = {option.name: option for option in SENIORITY.options}
+        self.assertIn("no candidate position prints a ladder token", options["unknown"].criterion)
+        self.assertIn("a candidate position prints a ladder token", options["further"].criterion)
         answers = dict(
             ANSWERS,
             seniority={"type": "choice", "choice": "unknown", "confidence": 0.93},
@@ -505,6 +558,24 @@ class FailureTests(unittest.TestCase):
         self.assertEqual(rows[0]["score_breakdown"]["seniority"], 15)
         self.assertEqual(rows[1]["url"], "v")
         self.assertTrue(rows[1]["match_error"].startswith("IncompleteRead: "))
+
+    def test_malformed_quotes_do_not_fail_the_batch(self):
+        payload = Payload.from_json({"candidate": CANDIDATE, "jobs": [JOB, dict(JOB, url="b", quotes={"Go": None})]})
+        self.assertEqual([job.url for _, job in payload.jobs], [JOB["url"], "b"])
+
+    def test_cli_reads_utf8_on_any_locale(self):
+        env = {k: v for k, v in os.environ.items() if k != "TYPESAFE_API_KEY"}
+        env["PYTHONIOENCODING"] = "cp1252"
+        job = dict(JOB, title="Engenheira de Software Sênior “Á”")
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / "typesafe_match.py")],
+            input=json.dumps({"candidate": CANDIDATE, "jobs": [job]}, ensure_ascii=False).encode("utf-8"),
+            capture_output=True,
+            check=False,
+            cwd="/tmp",
+            env=env,
+        )
+        self.assertEqual(json.loads(result.stdout), {"match_error": "TYPESAFE_API_KEY is not set"})
 
     def test_cli_without_key_exits_1(self):
         env = {k: v for k, v in os.environ.items() if k != "TYPESAFE_API_KEY"}

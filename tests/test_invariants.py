@@ -1,9 +1,9 @@
 """Pin agreements no single shipped script can assert about itself.
 
-Weights, bands, guidance enums, duplicate-url wording, and scaffold error
-scope are compared across the match modules. ``score._contains_token`` and
-``check_parse.check`` are driven through the public ``check`` entry point so
-the two skills cannot drift on whole-token matching. Tracker query keys in
+Evidence cells, fit levels, guidance enums, duplicate-url wording, and scaffold error
+scope are compared across the match modules. ``check_parse.check`` is driven
+through the public ``check`` entry point against the whole-token table; the
+scorer verifies quotes verbatim and has no token matcher to drift. Tracker query keys in
 schema-dossier.md must equal ``normalize_url.TRACKER_*``.
 """
 
@@ -284,38 +284,38 @@ def validate_duplicate_message() -> Optional[str]:
     return messages[0] if messages else None
 
 
-class WeightTests(unittest.TestCase):
-    def test_weights_sum_to_one_hundred(self):
-        self.assertEqual(sum(score.WEIGHTS.values()), 100)
-
-    def test_every_weight_is_a_breakdown_field(self):
+class CeilingTests(unittest.TestCase):
+    def test_every_ceiling_is_a_breakdown_field(self):
         names = frozenset(field.name for field in fields(models.ScoreBreakdown))
-        for name in score.WEIGHTS:
-            with self.subTest(weight=name):
+        for name in score.CEILINGS:
+            with self.subTest(cell=name):
                 self.assertIn(name, names)
 
     def test_source_is_the_only_extra_breakdown_field(self):
         names = frozenset(field.name for field in fields(models.ScoreBreakdown))
-        self.assertEqual(names - frozenset(score.WEIGHTS), frozenset({"source"}))
+        self.assertEqual(names - frozenset(score.CEILINGS), frozenset({"source"}))
+
+    def test_no_weights_or_bands_remain(self):
+        for retired in ("WEIGHTS", "BANDS"):
+            with self.subTest(name=retired):
+                self.assertFalse(hasattr(score, retired))
 
 
-class BandTests(unittest.TestCase):
-    def test_floors_strictly_descend(self):
-        floors = tuple(floor for floor, _decision in score.BANDS)
-        for earlier, later in zip(floors, floors[1:]):
-            with self.subTest(earlier=earlier, later=later):
-                self.assertGreater(earlier, later)
+class LevelTests(unittest.TestCase):
+    def test_levels_match_the_literal(self):
+        self.assertEqual(frozenset(models.LEVELS), frozenset(get_args(models.Level)))
+        self.assertEqual(len(models.LEVELS), len(frozenset(models.LEVELS)))
 
-    def test_band_names_are_decisions(self):
-        decisions = frozenset(get_args(models.Decision))
-        for _floor, decision in score.BANDS:
-            with self.subTest(decision=decision):
-                self.assertIn(decision, decisions)
+    def test_levels_run_best_first(self):
+        self.assertEqual(
+            models.LEVELS, ("perfect_fit", "strong", "medium", "low", "insufficient_info")
+        )
 
-    def test_skip_is_the_fallthrough(self):
-        named = frozenset(decision for _floor, decision in score.BANDS)
-        self.assertIn("skip", get_args(models.Decision))
-        self.assertNotIn("skip", named)
+    def test_admitted_is_medium_and_above(self):
+        self.assertEqual(models.ADMITTED, frozenset(models.LEVELS[:3]))
+        for level in ("low", "insufficient_info"):
+            with self.subTest(level=level):
+                self.assertNotIn(level, models.ADMITTED)
 
 
 class EnumDriftTests(unittest.TestCase):
@@ -375,12 +375,11 @@ class EnumDriftTests(unittest.TestCase):
 
 
 class BoundaryAgreementTests(unittest.TestCase):
-    def test_score_matcher_agrees_with_table(self):
-        for case in BOUNDARY_CASES:
-            with self.subTest(text=case.text, token=case.token):
-                self.assertEqual(
-                    score._contains_token(case.text, case.token), case.expected
-                )
+    def test_score_has_no_token_matcher_to_drift(self):
+        """Quotes are verified verbatim (whitespace-folded), not by token match."""
+        self.assertFalse(hasattr(score, "_contains_token"))
+        self.assertTrue(score.quote_in("needs  React\nand Go", "We needs React and Go daily"))
+        self.assertFalse(score.quote_in("React", None))
 
     def test_check_parse_matcher_agrees_with_table(self):
         for case in BOUNDARY_CASES:
@@ -493,7 +492,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
                 self.assertNotIn("legal_authorization", text)
                 self.assertNotIn("requires_us_sponsorship", text)
 
-    def test_eligibility_and_direct_bucket_never_read_search_markets(self):
+    def test_eligibility_never_reads_search_markets(self):
         gate = instruction_text(FLOW_GATE)
         self.assertIn("residence matches the printed permitted candidate locations", gate)
         self.assertIn("no explicit authorization requirement remains unmet or unknown → `confirmed`", gate)
@@ -501,10 +500,8 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("`work_model: remote` alone", gate)
         self.assertNotIn("a named `locations` entry", gate)
         rank = instruction_text(FLOW_RANK)
-        self.assertIn(
-            "each printed route is one the kit refuses (eor, kit eor not yes; contractor/b2b, kit contractor not yes; local employment, kit local employment no) → `unbucketed`; `eligibility` is `confirmed` → `direct`",
-            rank,
-        )
+        self.assertIn("`score` is run-local: it is never written to a dossier", rank)
+        self.assertNotIn("bucket", rank)
         self.assertNotIn("direct_regions", rank)
 
     def test_search_in_drop_never_reads_remote_postings(self):
@@ -598,16 +595,17 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("never print a per-skill or per-discipline", contract)
         self.assertNotIn("no pool selection", contract)
 
-    def test_equivalent_posting_is_a_log_not_a_merge(self):
+    def test_equivalent_posting_is_a_gap_not_a_merge_or_log(self):
         schema = instruction_text(SCHEMA_DOSSIER)
-        self.assertIn("equivalent of scout/jobs/{other}", schema)
-        self.assertIn("scout writes four events", schema)
-        self.assertNotIn("scout writes exactly three events", schema)
+        self.assertIn("scout writes two events, both posting state", schema)
+        self.assertNotIn("| equivalent", schema)
+        self.assertNotIn("| first persist", schema)
         scout = instruction_text(
             harness.SKILL / "job-scout" / "references" / "flows" / "flow-scout.md"
         )
         self.assertIn("do not merge", scout)
-        self.assertIn("neither file already has", scout)
+        self.assertIn("name the pair under gaps as `equivalent of scout/jobs/{other}`", scout)
+        self.assertIn("write no log line for it", scout)
         queue = instruction_text(
             harness.SKILL / "job-store" / "references" / "flows" / "flow-queue.md"
         )
@@ -718,8 +716,11 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("fallback_recovered", board_api)
         self.assertIn("failed, partial, deferred, or unresolved runs are not zero-result runs", board_api)
         self.assertIn("board_api_branch: true", board_api)
-        self.assertIn("then `first_seen` descending", prep)
+        self.assertIn("sort by `first_seen` descending", prep)
         self.assertNotIn("then `first_seen` ascending", prep)
+        self.assertIn("the match level is checked when scout first saves a row", prep)
+        self.assertIn("can still be queued here; run `/job-match` to re-check fit", prep)
+        self.assertNotIn("possible_match", prep)
 
     def test_board_api_full_source_and_fallback_scope_survive_to_match(self):
         search = instruction_text(FLOW_SEARCH)
@@ -766,14 +767,26 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("every input row proceeds to match below", match_gate)
         self.assertIn("including low or unknown rank `score`", match_gate)
         self.assertIn("rank `score` is diagnostic only; it never filters a row", match_gate)
-        self.assertIn("(`match_score` ≥ 70)", match_gate)
-        self.assertIn("confidence` is below `0.9`", match_gate)
+        self.assertIn("keep: match level `perfect_fit`, `strong`, or `medium`", match_gate)
+        self.assertIn('`job-match/references/contracts/contract-match.md` "fit levels"', match_gate)
+        self.assertIn("a final level `low` goes to gaps as `match below bar`", match_gate)
+        self.assertIn("a final level `insufficient_info` goes to gaps as `match insufficient info`", match_gate)
+        self.assertIn("`job-match/references/flows/flow-match.md` review predicate", match_gate)
+        self.assertIn("every `perfect_fit` and `strong` row", match_gate)
+        self.assertIn("carry the scorer's `level` on each kept row for the chat list only; it is run-local", match_gate)
+        self.assertIn("never written to a dossier", match_gate)
         shared = instruction_text(harness.MATCH.parent / "references" / "flows" / "flow-score.md")
         self.assertIn("`job-match/references/flows/flow-score.md`", match_gate)
         self.assertIn("then **score**, once for that row", shared)
         self.assertIn("low or unknown `score` does not prevent a new dossier", reader)
 
         obsolete = (
+            "match_score",
+            "match_decision",
+            "match_confidence",
+            "possible_match",
+            "weak_match",
+            "confidence` is below",
             "score<=7",
             "score≤7",
             "integer `score` ≤ 7",
@@ -811,7 +824,11 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         for text in (gate, rank, instruction_text(FLOW_JOB_MATCH), instruction_text(CONTRACT_MATCH)):
             for token in ("pay_usd_year", "below_min", "pay.py"):
                 self.assertNotIn(token, text)
-        self.assertIn("`match_score` desc, then `eligibility` `confirmed` before `unknown`", rank)
+        self.assertIn("by level (`perfect_fit`, `strong`, `medium`", rank)
+        self.assertIn("then `eligibility` `confirmed` before `unknown`", rank)
+        self.assertIn("`{level label} {company} — {title}`", rank)
+        self.assertIn("never print a number", rank)
+        self.assertNotIn("match_score", rank)
         self.assertIn("stable input order for ties", rank)
         preflight = instruction_text(FLOW_PREFLIGHT)
         self.assertNotIn("plus pay min and target", preflight)
@@ -869,7 +886,8 @@ class EvidenceIsolationTests(unittest.TestCase):
                                                    models.JobProfile.from_json(job)).to_json(), before_guidance)
         self.assertEqual(payload, original)
         self.assertNotIn("privateonlyfact", models.CandidateProfile.from_json(candidate).evidence_tokens)
-        self.assertEqual(before_matches[0]["strengths"], [])
+        self.assertNotIn("strengths", before_matches[0])
+        self.assertNotIn("privateonlyfact", str(before_matches[0]).lower())
         self.assertEqual(before_guidance["requirements"][1]["status"], "unknown")
 
     def test_review_diagnostics_preserve_existing_numeric_anchors(self):

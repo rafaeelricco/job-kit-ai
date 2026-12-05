@@ -278,11 +278,15 @@ FUZZ_PATTERN: str = "test_fuzz.py"
 #
 #   module                measured   floor
 #   models.py               73.5%     70%
-#   score.py                78.7%     75%
+#   score.py                78.7%*    75%
 #   scaffold_guidance.py    90.9%     90%
 #   validate_guidance.py    72.2%     70%
 #   check_parse.py          54.5%     50%
 #   typesafe_match.py       63.1%     60%
+#
+# * score.py's 78.7% was measured on the retired 0-100 scorer. The fit-level
+#   classifier (issue #207) rewrote the module, so re-measure it and record the
+#   new figure here; keep the 75% floor until then and never lower it.
 #
 # typesafe_match.py was first recorded at 100%, but that run was vacuous: the
 # invariants stage read a file outside the sandbox trees, failed on every mutant,

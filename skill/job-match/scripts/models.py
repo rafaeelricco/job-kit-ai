@@ -1,17 +1,15 @@
 """Immutable domain values and JSON boundary codecs for job matching scripts."""
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, Iterable, Literal, Mapping, Optional, Tuple, cast
 
 
-Decision = Literal[
-    "excellent_match",
-    "strong_match",
-    "possible_match",
-    "weak_match",
-    "skip",
-]
+Level = Literal["perfect_fit", "strong", "medium", "low", "insufficient_info"]
+# Report order, best first (contract-match.md "Fit levels").
+LEVELS: Tuple[Level, ...] = ("perfect_fit", "strong", "medium", "low", "insufficient_info")
+# Levels scout admits and advise covers.
+ADMITTED: FrozenSet[Level] = frozenset(("perfect_fit", "strong", "medium"))
 RequirementKind = Literal["required", "preferred"]
 GuidanceStatus = Literal["held", "not_evidenced", "unknown"]
 
@@ -42,6 +40,17 @@ def _optional_string(value: object, name: str) -> Optional[str]:
     return value
 
 
+def _quotes(value: object) -> Mapping[str, str]:
+    """``{requirement term: verbatim posting sentence}``; absent → ``{}``."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in value.items()
+    ):
+        raise ValueError("job.quotes must be an object of strings")
+    return dict(value)
+
+
 def evidence_tokens(value: object) -> FrozenSet[str]:
     """Collect source strings recursively using the scoring contract's rules."""
     found = set()
@@ -69,12 +78,20 @@ def direct_skill_hold(candidate_term: str, job_term: str) -> bool:
     )
 
 
-def held_terms(candidate: "CandidateProfile", job: "JobProfile") -> Tuple[str, ...]:
-    return tuple(
-        term
-        for term in job.required_skills
-        if any(direct_skill_hold(skill, term) for skill in candidate.skills)
+def holder(candidate: "CandidateProfile", job_term: str) -> Optional[str]:
+    """The first candidate skill that directly holds ``job_term``, else ``None``."""
+    return next(
+        (skill for skill in candidate.skills if direct_skill_hold(skill, job_term)),
+        None,
     )
+
+
+def held_terms(candidate: "CandidateProfile", job: "JobProfile") -> Tuple[str, ...]:
+    return tuple(term for term in job.required_skills if holder(candidate, term) is not None)
+
+
+def held_preferred(candidate: "CandidateProfile", job: "JobProfile") -> Tuple[str, ...]:
+    return tuple(term for term in job.preferred_skills if holder(candidate, term) is not None)
 
 
 def stack_score(
@@ -151,6 +168,7 @@ class JobProfile:
     years_experience: Optional[str] = None
     required_skills: Tuple[str, ...] = ()
     preferred_skills: Tuple[str, ...] = ()
+    quotes: Mapping[str, str] = field(default_factory=dict)
     evidence_tokens: FrozenSet[str] = frozenset()
 
     @classmethod
@@ -174,6 +192,7 @@ class JobProfile:
             preferred_skills=_strings(
                 value.get("preferred_skills"), "job.preferred_skills"
             ),
+            quotes=_quotes(value.get("quotes")),
             evidence_tokens=evidence_tokens(value),
         )
 
@@ -286,17 +305,20 @@ class EvidenceDrop:
         return {"list": self.list_name, "item": deepcopy(self.item)}
 
 
+COMPUTED: FrozenSet[str] = frozenset((
+    "level", "reasons", "match_score", "decision", "confidence",
+    "strengths", "gaps", "blockers", "evidence_dropped", "score_error",
+))
+
+
 @dataclass(frozen=True)
 class MatchResult:
     source: Mapping[str, object]
     score_breakdown: ScoreBreakdown
-    strengths: Optional[Tuple[object, ...]] = None
-    gaps: Optional[Tuple[object, ...]] = None
-    blockers: Optional[Tuple[object, ...]] = None
+    risks: Optional[Tuple[object, ...]] = None
     evidence_dropped: Optional[Tuple[EvidenceDrop, ...]] = None
-    match_score: Optional[int] = None
-    confidence: Optional[float] = None
-    decision: Optional[Decision] = None
+    level: Optional[Level] = None
+    reasons: Optional[Mapping[str, Tuple[Mapping[str, object], ...]]] = None
 
     @classmethod
     def from_json(
@@ -306,17 +328,21 @@ class MatchResult:
             raise ValueError("MatchResult must be an object")
 
         def items(name: str) -> Optional[Tuple[object, ...]]:
-            raw = value.get(name)
-            return tuple(deepcopy(raw)) if isinstance(raw, list) else None
+            # A present non-list value is kept as one item so the scorer
+            # judges it (and records a drop) instead of losing it silently.
+            if name not in value or value[name] is None:
+                return None
+            raw = value[name]
+            return tuple(deepcopy(raw)) if isinstance(raw, list) else (deepcopy(raw),)
 
         return cls(
-            source=deepcopy(value),
+            # Classifier outputs and retired score fields never ride through
+            # from input: only score.py writes a level or reasons.
+            source={k: deepcopy(v) for k, v in value.items() if k not in COMPUTED},
             score_breakdown=ScoreBreakdown.from_json(
                 value.get("score_breakdown"), ignored_breakdown
             ),
-            strengths=items("strengths"),
-            gaps=items("gaps"),
-            blockers=items("blockers"),
+            risks=items("risks"),
         )
 
     @property
@@ -326,20 +352,19 @@ class MatchResult:
     def to_json(self) -> Dict[str, object]:
         output = deepcopy(dict(self.source))
         output["score_breakdown"] = self.score_breakdown.to_json()
-        for name in ("strengths", "gaps", "blockers"):
-            value = getattr(self, name)
-            if value is not None:
-                output[name] = list(deepcopy(value))
+        if self.risks is not None:
+            output["risks"] = list(deepcopy(self.risks))
         if self.evidence_dropped is not None:
             output["evidence_dropped"] = [
                 item.to_json() for item in self.evidence_dropped
             ]
-        if self.match_score is not None:
-            output["match_score"] = self.match_score
-        if self.confidence is not None:
-            output["confidence"] = self.confidence
-        if self.decision is not None:
-            output["decision"] = self.decision
+        if self.level is not None:
+            output["level"] = self.level
+        if self.reasons is not None:
+            output["reasons"] = {
+                name: [deepcopy(dict(item)) for item in items]
+                for name, items in self.reasons.items()
+            }
         return output
 
 

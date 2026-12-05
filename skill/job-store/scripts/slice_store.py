@@ -1,4 +1,4 @@
-"""Read scout/jobs/ per flow-read.md and emit job-match candidate snapshots.
+"""Read scout/jobs/ per flow-read.md and emit job-match candidate postings.
 
 stdin: ``{"root": abs Profile root, "select": "new" | "all" | "<file>.md",
 "exclude": [frontmatter status]}``. Output contains ``count``, ``filter``,
@@ -16,16 +16,11 @@ from validate_dossier import frontmatter
 
 MARKER = "<!-- scout never writes below this line -->"
 UNKNOWN = "—"
-REQUIRED = ("company", "title", "url", "status")
+REQUIRED = ("company", "title", "url", "status", "first_seen")
 STATUSES = ("new", "applied", "rejected", "interview", "offer", "dropped")
-FILTER_KEYS = (
-    "location",
-    "work_model",
-    "work_auth",
-    "hiring_route",
-    "eligibility",
-    "eligibility_evidence",
-)
+# Gate conclusions scout stores in frontmatter; every other fact is derived
+# from the `## Posting` text by job-match's extract worker.
+GATE_KEYS = ("eligibility", "eligibility_evidence")
 JOB_FACT_KEYS = (
     "seniority",
     "work_model",
@@ -33,52 +28,28 @@ JOB_FACT_KEYS = (
     "years_experience",
     "work_auth",
     "hiring_route",
-    "eligibility",
-    "eligibility_evidence",
 )
+POSTING = "## Posting"
 LOG_LINE = re.compile(r"^- \d{4}-\d{2}-\d{2} · (.+) — (\S+)$")
 CLOSERS = ("job-scout", "job-prep", "job-apply", "job-application")
-CELL_SPLIT = re.compile(r"(?<!\\)\|")
 
 
-def section(lines: List[str], heading: str) -> List[str]:
-    """Lines under ``## heading`` up to the next ``## `` heading."""
-    if heading not in lines:
-        return []
-    rest = lines[lines.index(heading) + 1:]
-    for index, line in enumerate(rest):
-        if line.startswith("## "):
-            return rest[:index]
-    return rest
+def posting(lines: List[str]) -> Tuple[Optional[str], bool]:
+    """(text, legacy) for the scout-owned body above the ownership marker.
 
-
-def posting_facts(lines: List[str]) -> Dict[str, str]:
-    facts: Dict[str, str] = {}
-    for line in section(lines, "## Posting facts"):
-        stripped = line.strip()
-        if not stripped.startswith("|"):
-            continue
-        cells = [c.strip().replace("\\|", "|") for c in CELL_SPLIT.split(stripped)[1:-1]]
-        if len(cells) != 2 or set(cells[0]) <= set("-: ") or cells[0] == "key":
-            continue
-        facts[cells[0]] = cells[1]
-    return facts
-
-
-def role(lines: List[str]) -> Dict[str, Any]:
-    result: Dict[str, Any] = {"snapshot": None, "do": [], "must": []}
-    target: Optional[str] = None
-    for line in section(lines, "## The role"):
-        if line.startswith("**Snapshot** — "):
-            result["snapshot"] = line[len("**Snapshot** — "):].strip() or None
-            target = None
-        elif line.strip() == "**What you'd do**":
-            target = "do"
-        elif line.strip() == "**Must have**":
-            target = "must"
-        elif line.startswith("- ") and target is not None:
-            result[target].append(line[2:].strip())
-    return result
+    A current dossier yields its `## Posting` text verbatim. A dossier written
+    before `## Posting` existed (legacy summary or job-apply stub) yields its
+    whole H1-to-marker body and ``legacy=True``, so the matcher still reads
+    text only and knows it is not the full posting.
+    """
+    end = lines.index(MARKER) if MARKER in lines else len(lines)
+    scout = lines[:end]
+    if POSTING in scout:
+        text = "\n".join(scout[scout.index(POSTING) + 1:]).strip()
+        return text or None, False
+    h1 = next((i for i, line in enumerate(scout) if line.startswith("# ")), None)
+    text = "\n".join(scout[h1 + 1:]).strip() if h1 is not None else ""
+    return text or None, True
 
 
 def dead_by_log(lines: List[str]) -> bool:
@@ -143,40 +114,40 @@ def select_rows(
                 continue
             if select == "all" and status == "dropped":
                 continue
-        dossier["facts"] = posting_facts(dossier["lines"])
+        text, legacy = posting(dossier["lines"])
+        dossier["posting"] = text
+        dossier["incomplete"] = legacy or dossier["fields"].get("incomplete") == "true"
         dossier["file"] = name
         rows.append(dossier)
     return rows, gaps
 
 
+def gate(fields: Dict[str, str], key: str) -> str:
+    return fields.get(key, "unknown" if key == "eligibility" else UNKNOWN)
+
+
 def filter_row(dossier: Dict[str, Any]) -> Dict[str, str]:
-    facts = dossier["facts"]
-    row = {
-        "file": dossier["file"],
-        "company": dossier["fields"]["company"],
-        "title": dossier["fields"]["title"],
-    }
-    for key in FILTER_KEYS:
-        row[key] = facts.get(key, "unknown" if key == "eligibility" else UNKNOWN)
+    fields = dossier["fields"]
+    row = {"file": dossier["file"], "company": fields["company"], "title": fields["title"]}
+    for key in GATE_KEYS:
+        row[key] = gate(fields, key)
     return row
 
 
-def job_profile(fields: Dict[str, str], facts: Dict[str, str], score: Optional[int]) -> Dict[str, Any]:
-    """JobProfile keys a dossier fixes; the extract worker adds the judged rest."""
-
-    def value(key: str) -> Optional[str]:
-        return None if facts.get(key, UNKNOWN) == UNKNOWN else facts[key]
-
-    skills = value("required_skills") or ""
+def job_profile(fields: Dict[str, str]) -> Dict[str, Any]:
+    """Identity and gate keys only; the extract worker derives the rest from `posting`."""
     profile: Dict[str, Any] = {
         "url": fields["url"],
         "company": fields["company"],
         "title": fields["title"],
-        "scout_score": score,
+        "scout_score": None,  # scout no longer stores a rank score
     }
+    for key in GATE_KEYS:
+        value = gate(fields, key)
+        profile[key] = None if value == UNKNOWN else value
     for key in JOB_FACT_KEYS:
-        profile[key] = value(key)
-    profile["required_skills"] = [s.strip() for s in skills.split(",") if s.strip()]
+        profile[key] = None
+    profile["required_skills"] = []
     profile["preferred_skills"] = []
     profile["languages_required"] = []
     profile["languages_preferred"] = []
@@ -186,23 +157,16 @@ def job_profile(fields: Dict[str, str], facts: Dict[str, str], score: Optional[i
 
 def excerpt(dossier: Dict[str, Any]) -> Dict[str, Any]:
     fields = dossier["fields"]
-    raw = fields.get("score", UNKNOWN)
-    score = int(raw) if raw.isdigit() else None
-    all_facts = dossier["facts"]
-    facts = {
-        key: value for key, value in all_facts.items()
-        if key not in ("salary", "equity", "pay_usd_year")
-    }
     return {
         "file": dossier["file"],
         "url": fields["url"],
         "company": fields["company"],
         "title": fields["title"],
-        "score": score,
         "status": fields["status"],
-        "facts": facts,
-        "role": role(dossier["lines"]),
-        "job": job_profile(fields, facts, score),
+        "first_seen": fields["first_seen"],
+        "posting": dossier["posting"],
+        "incomplete": dossier["incomplete"],
+        "job": job_profile(fields),
     }
 
 
