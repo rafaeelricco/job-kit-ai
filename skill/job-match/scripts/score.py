@@ -145,10 +145,11 @@ def fold(text: str) -> str:
     return " ".join(text.split())
 
 
-def quote_in(quote: object, posting: Optional[str]) -> bool:
-    if posting is None or not isinstance(quote, str) or not fold(quote):
+def quote_in(quote: object, sources: Optional[Sequence[str]]) -> bool:
+    """The quote is verbatim inside one source: never across two of them."""
+    if not sources or not isinstance(quote, str) or not fold(quote):
         return False
-    return fold(quote) in fold(posting)
+    return any(fold(quote) in fold(source) for source in sources)
 
 
 def terms(values: Sequence[str]) -> Tuple[str, ...]:
@@ -168,7 +169,7 @@ def names(quote: str, term: str) -> bool:
     return re.search(pattern, fold(quote).casefold()) is not None
 
 
-def verified_quotes(job: JobProfile, posting: Optional[str]) -> FrozenSet[str]:
+def verified_quotes(job: JobProfile, posting: Optional[Sequence[str]]) -> FrozenSet[str]:
     """Requirement terms whose quote names the term and is verbatim in the posting.
 
     No posting supplied → nothing is verified, so nothing reaches Strong.
@@ -180,7 +181,7 @@ def verified_quotes(job: JobProfile, posting: Optional[str]) -> FrozenSet[str]:
     )
 
 
-def keep_risks(row: MatchResult, posting: Optional[str]) -> MatchResult:
+def keep_risks(row: MatchResult, posting: Optional[Sequence[str]]) -> MatchResult:
     """Keep only ``{text, quote}`` risks whose quote is verbatim in the posting."""
     kept, dropped = [], []
     for item in row.risks or ():
@@ -295,15 +296,15 @@ def score_with_profiles(
         raise ValueError("no JobProfile for this url")
     if posting is not None and not isinstance(posting, str):
         raise ValueError("posting must be a string")
-    if posting is not None and job.title:
-        # The title is posting text a quote may come from (a stack named only there).
-        posting = job.title + "\n" + posting
+    # The title is posting text a quote may come from (a stack named only there),
+    # checked as its own source so no quote spans the title/body boundary.
+    sources = None if posting is None else tuple(s for s in (job.title, posting) if s)
     derived = keep_risks(
         replace(row, score_breakdown=derive(row.score_breakdown, candidate, job)),
-        posting,
+        sources,
     )
     cells = cell_values(derived.score_breakdown)
-    quoted = verified_quotes(job, posting)
+    quoted = verified_quotes(job, sources)
     risks = derived.risks or ()
     level = classify(
         cells, job, held_terms(candidate, job), held_preferred(candidate, job), quoted, risks

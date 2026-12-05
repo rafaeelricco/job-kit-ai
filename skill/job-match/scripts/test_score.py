@@ -357,6 +357,21 @@ class QuoteTests(unittest.TestCase):
         )
         self.assertEqual(level(job_value=value, candidate=candidate), "perfect_fit")
 
+    def test_quote_never_spans_title_and_posting(self):
+        candidate = dict(CANDIDATE, skills=["TypeScript", "React Native", "Postgres", "GraphQL"])
+        quotes = {k: v for k, v in QUOTES.items() if k != "React"}
+        quotes["React Native"] = "React Native is required."
+        value = job(
+            title="Senior Full Stack Engineer React",
+            required_skills=["TypeScript", "React Native", "Postgres"],
+            quotes=quotes,
+        )
+        posting = "Native is required.\n" + POSTING
+        row = run(job_value=value, candidate=candidate, posting=posting)
+        self.assertEqual(row["level"], "medium")
+        held = {item["term"]: item["quote"] for item in row["reasons"]["held"]}
+        self.assertIsNone(held["React Native"])
+
     def test_no_case_or_punctuation_folding(self):
         quotes = dict(QUOTES, React="you will build React interfaces every day")
         self.assertEqual(level(job_value=job(quotes=quotes)), "medium")
