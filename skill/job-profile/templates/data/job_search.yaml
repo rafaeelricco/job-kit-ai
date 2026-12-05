@@ -22,8 +22,6 @@
 #
 #   exclude_companies        Companies to never show.
 #
-#   prune_score_max          Dossiers scoring at or below this are trashed.
-#
 #   employment_routes.*      How you can be hired: employer_of_record,
 #                            direct_contractor, local_employment (Yes | No),
 #                            contractor_entity (free text).
@@ -67,7 +65,6 @@ location:
   search_in: [] # markets to search, or worldwide; empty → scout STOP until set
   exclude_hire_from: [] # hire-from places to drop (e.g. Brazil); empty → none
 exclude_companies: [] # company names to drop at search and gate, slug-compared; empty → none
-prune_score_max: 5 # job-prune: dossiers scored at or below this move to scout/jobs/.trash/
 
 # No self-identification block, deliberately. EEO / demographic questions are
 # voluntary and per-employer; answer them in the ATS form at apply time.

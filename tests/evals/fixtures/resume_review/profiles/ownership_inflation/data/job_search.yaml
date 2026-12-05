@@ -18,7 +18,6 @@ location:
     - Brazil
   exclude_hire_from: []
 exclude_companies: []
-prune_score_max: 5
 employment_routes:
   employer_of_record: ""
   direct_contractor: ""

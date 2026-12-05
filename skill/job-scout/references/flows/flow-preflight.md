@@ -2,7 +2,7 @@
 
 Print `Profile root:`, `Deck:` (`data/search_packs.yaml`), `Runtime: workers` if spawn works, else `inline`.
 
-`job_search.yaml` keys: `work_model`, `job_types`, `date_posted`, `positions`, `seniority`, `location` (`search_in`, `exclude_hire_from`), `exclude_companies`, `prune_score_max` (job-prune's threshold; scout ignores it), and the job-apply fact keys `employment_routes`, `salary_expectations`, `salary_history`, `availability`, `consents`. Ignore the contents of the salary fields. Any other valued key, top-level or under `location` → stop; migrate via `/job-profile`.
+`job_search.yaml` keys: `work_model`, `job_types`, `date_posted`, `positions`, `seniority`, `location` (`search_in`, `exclude_hire_from`), `exclude_companies`, and the job-apply fact keys `employment_routes`, `salary_expectations`, `salary_history`, `availability`, `consents`. Ignore the contents of the salary fields. Any other valued key, top-level or under `location` → stop; migrate via `/job-profile`.
 A `positions` entry that is not a role slug (`job-store/scripts/roles.py` `is_slug`: lowercase words joined by `-`, no level word), or a `seniority` value outside `intern | junior | mid | senior | staff | principal` → stop; migrate via `/job-profile`. Absent `seniority` reads as `[]` (any level).
 `data/candidate.yaml` present → stop; migrate via `/job-profile`.
 Presence of `location.also_eligible_from` or `direct_regions`, including empty values, → stop; migrate via `/job-profile`.
