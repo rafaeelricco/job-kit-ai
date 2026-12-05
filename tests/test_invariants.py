@@ -378,7 +378,8 @@ class BoundaryAgreementTests(unittest.TestCase):
     def test_score_has_no_token_matcher_to_drift(self):
         """Quotes are verified verbatim (whitespace-folded), not by token match."""
         self.assertFalse(hasattr(score, "_contains_token"))
-        self.assertTrue(score.quote_in("needs  React\nand Go", "We needs React and Go daily"))
+        self.assertTrue(score.quote_in("needs  React\nand Go", ("We needs React and Go daily",)))
+        self.assertFalse(score.quote_in("React Native", ("Senior React", "Native apps")))
         self.assertFalse(score.quote_in("React", None))
 
     def test_check_parse_matcher_agrees_with_table(self):
