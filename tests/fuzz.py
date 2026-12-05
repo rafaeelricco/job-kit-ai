@@ -6,16 +6,17 @@ pure ``Mapping[str, object] -> Optional[str]`` check that returns a failure deta
 or ``None``. Adding a property is appending to a tuple, not extending a branch.
 
 One generated payload carries a whole scoring job — ``candidate``, ``jobs``,
-``matches`` — plus the small auxiliary inputs the arithmetic and guidance
-properties need, so every property reads the same seeded value and one failure
+``matches``, ``postings`` — plus the small auxiliary inputs the experience and
+guidance properties need, so every property reads the same seeded value and one failure
 shrinks to a single JSON blob that reproduces it. The generator aims at the
 boundaries the scripts defend: wrong types in every ``score_breakdown`` cell,
 ``held > required``, zero and negative ``required``, very large integers,
 booleans where integers are expected (``bool`` is an ``int``, and the scripts
 reject it on purpose), empty lists, missing keys, unknown extra keys, duplicate
-job urls, non-ASCII and combining-mark skill tokens, empty and blank strings.
+job urls, non-ASCII and combining-mark skill tokens, empty and blank strings,
+requirement quotes and risk quotes that are and are not verbatim in the posting.
 
-Assertions are about invariants, never about a specific score: a hostile row is
+Assertions are about invariants, never about a specific level: a hostile row is
 allowed to fail, but it must fail the documented way — a per-row ``score_error``
 or, for a whole payload the scripts cannot read at all, a ``ValueError``.
 """
@@ -23,11 +24,9 @@ or, for a whole payload the scripts cannot read at all, a ``ValueError``.
 import argparse
 import copy
 import json
-import math
 import random
 import sys
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
 from types import ModuleType
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -43,17 +42,19 @@ validate_guidance: ModuleType = load(MATCH / "validate_guidance.py")
 
 Check = Callable[[Mapping[str, object]], Optional[str]]
 
-#: Ranked decision bands, weakest first, derived from the scoring module's data.
-BAND_RANK: Dict[str, int] = dict(
-    [("skip", 0)]
-    + [
-        (decision, len(score.BANDS) - index)
-        for index, (_floor, decision) in enumerate(score.BANDS)
-    ]
-)
+#: Fit levels ranked best first, derived from the models module's data:
+#: a lower rank is a better level.
+LEVEL_RANK: Dict[str, int] = {level: index for index, level in enumerate(models.LEVELS)}
 
-#: Enough precision to quantize any generated magnitude exactly.
-DECIMAL_PRECISION: int = 1200
+#: Output keys of the retired 0-100 score; no scored row may carry one.
+RETIRED_KEYS: Tuple[str, ...] = (
+    "match_score",
+    "confidence",
+    "decision",
+    "strengths",
+    "gaps",
+    "blockers",
+)
 
 #: Skill and role tokens: plausible, blank, non-ASCII, and combining-mark forms.
 TOKENS: Tuple[str, ...] = (
@@ -161,7 +162,7 @@ STACK_COUNTS: Tuple[object, ...] = (
     2.0,
     [],
 )
-#: Claim shapes for strengths/gaps/blockers, quoted and unquoted.
+#: Free-form values for unknown keys and retired claim lists.
 CLAIMS: Tuple[object, ...] = (
     "Ships react at scale",
     "Deep café experience",
@@ -183,6 +184,27 @@ URLS: Tuple[str, ...] = (
 )
 UNKNOWN_KEYS: Tuple[str, ...] = ("notes", "_meta", "extra_field", "日本")
 STRAY_URLS: Tuple[object, ...] = ("https://missing.example/9", "", 7, None)
+#: Sentences a posting is built from; ``{term}`` is a requirement token.
+QUOTE_FORMS: Tuple[str, ...] = (
+    "Must have {term} experience.",
+    "Strong {term} skills required.",
+    "Nice to have: {term}.",
+)
+#: Posting sentences no requirement names, used as risk quotes and filler.
+POSTING_LINES: Tuple[str, ...] = (
+    "On-call rotation every other week.",
+    "Contract role, 6 months.",
+    "Relocation to Lisbon required.",
+    "日本語 required for client calls.",
+)
+#: Risk quotes that appear in no generated posting.
+INVENTED_QUOTES: Tuple[object, ...] = (
+    "Unlimited vacation and a pony.",
+    "",
+    "   ",
+    None,
+    7,
+)
 NUMERIC_FACTORS: Tuple[str, ...] = (
     "experience",
     "seniority",
@@ -199,7 +221,7 @@ class Mix:
     """How often one generated value is corrupted, and in which way.
 
     Corruption is a dial, not a constant: a payload drawn at ``PLAIN`` mostly
-    reaches a real score, so the range, ordering and evidence properties have
+    reaches a real level, so the level, ordering and evidence properties have
     something to hold; one drawn at ``HOSTILE`` mostly does not, so the error
     paths are the ones under test. Every shape stays reachable at both levels.
     """
@@ -302,27 +324,104 @@ def _candidate(rng: random.Random, mix: Mix) -> object:
     return candidate
 
 
-def _job(rng: random.Random, mix: Mix, url: str) -> object:
-    """A JobProfile source, sometimes missing keys or carrying bad types."""
+def _job(rng: random.Random, mix: Mix, url: str, candidate: object) -> object:
+    """A JobProfile source, sometimes missing keys or carrying bad types.
+
+    About half the jobs are drawn toward the candidate — required skills taken
+    from the candidate's own and a role named in the title — so the stronger
+    levels are reached often enough for the level properties to bite.
+    """
+    skills = candidate.get("skills") if isinstance(candidate, dict) else None
+    roles = candidate.get("roles") if isinstance(candidate, dict) else None
+    near = rng.random() < 0.5
+    required = _tokens(rng)
+    if near and isinstance(skills, list) and skills:
+        required = rng.sample(skills, rng.randint(1, len(skills)))
+    title = rng.choice(TITLES)
+    if near and isinstance(roles, list) and roles and isinstance(roles[0], str):
+        title = f"{title} {rng.choice(roles)}".strip()
     job: Dict[str, object] = {
         "url": url,
-        "title": rng.choice(TITLES),
+        "title": title,
         "seniority": rng.choice(SENIORITIES),
         "years_experience": rng.choice(JOB_YEARS),
-        "required_skills": _tokens(rng),
+        "required_skills": required,
         "preferred_skills": _tokens(rng),
     }
+    job["quotes"] = _quotes(rng, mix, job["required_skills"] + job["preferred_skills"])
     if rng.random() < mix.drop_key:
-        del job[rng.choice(("title", "seniority", "years_experience", "url"))]
+        del job[rng.choice(("title", "seniority", "years_experience", "url", "quotes"))]
     if rng.random() < mix.unknown_key:
         job[rng.choice(UNKNOWN_KEYS)] = rng.choice(CLAIMS)
     if rng.random() < mix.wrong_type:
-        job[rng.choice(("url", "title", "required_skills"))] = rng.choice(
+        job[rng.choice(("url", "title", "required_skills", "quotes"))] = rng.choice(
             (7, True, ["ok", 3], {"a": 1})
         )
     if rng.random() < mix.wrong_shape:
         return rng.choice((None, [], "job", 5))
     return job
+
+
+def _quotes(rng: random.Random, mix: Mix, terms: Sequence[str]) -> Dict[str, str]:
+    """JobProfile.quotes: most terms quoted by a sentence naming them, some not."""
+    quotes: Dict[str, str] = {}
+    for term in terms:
+        roll = rng.random()
+        if roll < 0.7:
+            quotes[term] = rng.choice(QUOTE_FORMS).format(term=term)
+        elif roll < 0.7 + mix.bad_cell / 2:
+            quotes[term] = rng.choice(POSTING_LINES + ("", "  "))
+    return quotes
+
+
+def _posting(rng: random.Random, mix: Mix, job: object) -> object:
+    """Posting text holding some of the job's quotes, whitespace refolded or not."""
+    if rng.random() < mix.wrong_type:
+        return rng.choice((None, 7, ["text"], {"a": 1}))
+    quotes = job.get("quotes") if isinstance(job, dict) else None
+    lines = [
+        line
+        for line in (quotes.values() if isinstance(quotes, dict) else ())
+        if isinstance(line, str) and rng.random() < 0.85
+    ]
+    lines += rng.sample(POSTING_LINES, rng.randint(0, len(POSTING_LINES)))
+    rng.shuffle(lines)
+    text = " ".join(lines)
+    if rng.random() < 0.3:
+        text = text.replace(" ", rng.choice(("  ", "\n", " \t ")))
+    return text
+
+
+def _postings(rng: random.Random, mix: Mix, jobs: Sequence[object]) -> object:
+    """``postings``: url → text for some jobs; sometimes the wrong shape."""
+    if rng.random() < mix.wrong_shape:
+        return rng.choice((None, [], "postings", 5))
+    postings: Dict[str, object] = {}
+    for job in jobs:
+        url = job.get("url") if isinstance(job, dict) else None
+        if isinstance(url, str) and rng.random() < 0.8:
+            postings[url] = _posting(rng, mix, job)
+    return postings
+
+
+def _risks(rng: random.Random, mix: Mix) -> object:
+    """``{text, quote}`` risks, some quoting the posting and some not."""
+    if rng.random() < mix.wrong_type:
+        return rng.choice((None, "risk", 5, {"text": "x"}))
+    risks: List[object] = []
+    for _ in range(rng.choice((0, 0, 1, 2))):
+        if rng.random() < mix.bad_cell / 2:
+            risks.append(rng.choice(CLAIMS))
+            continue
+        quote = (
+            rng.choice(POSTING_LINES)
+            if rng.random() < 0.6
+            else rng.choice(INVENTED_QUOTES)
+        )
+        risks.append(
+            {"text": rng.choice(("Scope may exceed the stack", "", "  ", 3)), "quote": quote}
+        )
+    return risks
 
 
 def _stack_cell(rng: random.Random, mix: Mix) -> object:
@@ -351,7 +450,7 @@ def _breakdown(rng: random.Random, mix: Mix) -> object:
     if rng.random() < mix.wrong_shape:
         return rng.choice((None, [], "breakdown", 5, True))
     breakdown: Dict[str, object] = {"primary_stack": _stack_cell(rng, mix)}
-    ceilings: Mapping[str, int] = score.WEIGHTS
+    ceilings: Mapping[str, int] = score.CEILINGS
     for name in NUMERIC_FACTORS:
         if rng.random() < mix.bad_cell:
             breakdown[name] = rng.choice(BAD_CELLS)
@@ -362,7 +461,9 @@ def _breakdown(rng: random.Random, mix: Mix) -> object:
                     0,
                     ceilings[name],
                     ceilings[name],
-                    rng.randint(0, ceilings[name]),
+                    # A legal cell is a contract code, not any integer up to the
+                    # ceiling; derived cells (no code set) take any in-range value.
+                    rng.choice(sorted(score.CODES.get(name, range(ceilings[name] + 1)))),
                 )
             )
     if rng.random() < mix.drop_key:
@@ -387,10 +488,11 @@ def _match(rng: random.Random, mix: Mix, urls: Sequence[str]) -> object:
         if not urls or rng.random() < mix.stray_url
         else rng.choice(tuple(urls)),
         "score_breakdown": _breakdown(rng, mix),
-        "strengths": _claims(rng, mix),
-        "gaps": _claims(rng, mix),
-        "blockers": _claims(rng, mix),
+        "risks": _risks(rng, mix),
     }
+    if rng.random() < mix.unknown_key:
+        # Retired claim lists a stale worker might still send: score.py strips them.
+        row[rng.choice(("strengths", "gaps", "blockers"))] = _claims(rng, mix)
     if rng.random() < mix.drop_key:
         del row[rng.choice(tuple(row))]
     if rng.random() < mix.unknown_key:
@@ -399,32 +501,9 @@ def _match(rng: random.Random, mix: Mix, urls: Sequence[str]) -> object:
         row["match_score"] = rng.choice((-40, 9999, "high", None))
         row["confidence"] = rng.choice((-1.0, 42.0, "sure"))
         row["decision"] = rng.choice(("excellent_match", "unknown_band", 3))
+        row["level"] = rng.choice(("perfect_fit", "unknown_level", 3))
+        row["reasons"] = rng.choice(({"held": []}, "forged", None))
     return row
-
-
-def _numbers(rng: random.Random) -> List[object]:
-    """Rounding inputs across magnitudes and signs.
-
-    Magnitude is drawn on a log scale so the range is genuinely wide rather than
-    all sixteen-digit values. Integers stop at ``2 ** 53``, the last magnitude a
-    ``float`` still holds exactly: past it ``float(value)`` is itself lossy, so a
-    disagreement would report on the conversion instead of on the rounding rule.
-    """
-    values: List[object] = []
-    for _ in range(6):
-        kind = rng.randrange(5)
-        if kind == 0:
-            bound = 2 ** rng.randint(1, 53)
-            values.append(rng.randint(-bound, bound))
-        elif kind == 1:
-            values.append(rng.randint(-1000, 1000) + 0.5)
-        elif kind == 2:
-            values.append(rng.uniform(-1e6, 1e6))
-        elif kind == 3:
-            values.append(rng.uniform(-1.0, 1.0) * 10 ** rng.randint(-6, 30))
-        else:
-            values.append(rng.randint(-(10 ** 12), 10 ** 12) / rng.randint(1, 10 ** 6))
-    return values
 
 
 def _years(rng: random.Random) -> Dict[str, object]:
@@ -475,11 +554,13 @@ def payloads(rng: random.Random, count: int) -> Tuple[Dict[str, object], ...]:
 def _payload(rng: random.Random) -> Dict[str, object]:
     mix = HOSTILE if rng.random() < HOSTILE_SHARE else PLAIN
     urls = _urls(rng, mix)
+    candidate = _candidate(rng, mix)
+    jobs = [_job(rng, mix, url, candidate) for url in urls]
     payload: Dict[str, object] = {
-        "candidate": _candidate(rng, mix),
-        "jobs": [_job(rng, mix, url) for url in urls],
+        "candidate": candidate,
+        "jobs": jobs,
         "matches": [_match(rng, mix, urls) for _ in range(rng.randint(1, 3))],
-        "numbers": _numbers(rng),
+        "postings": _postings(rng, mix, jobs),
         "years": _years(rng),
         "guidance_pair": _guidance_pair(rng),
     }
@@ -488,7 +569,7 @@ def _payload(rng: random.Random) -> Dict[str, object]:
             (None, {}, "rows", 5, True)
         )
     if rng.random() < mix.drop_key:
-        del payload[rng.choice(("candidate", "jobs", "matches"))]
+        del payload[rng.choice(("candidate", "jobs", "matches", "postings"))]
     if rng.random() < mix.unknown_key:
         payload[rng.choice(UNKNOWN_KEYS)] = rng.choice(CLAIMS)
     return payload
@@ -533,37 +614,94 @@ def _no_unhandled_exception(payload: Mapping[str, object]) -> Optional[str]:
     return None
 
 
-def _score_and_confidence_in_range(payload: Mapping[str, object]) -> Optional[str]:
+def _level_known_and_no_score(payload: Mapping[str, object]) -> Optional[str]:
     for index, row in enumerate(_scored(payload)):
-        match_score = row.get("match_score")
-        confidence = row.get("confidence")
-        if isinstance(match_score, bool) or not isinstance(match_score, int):
-            return f"row {index}: match_score is {match_score!r}"
-        if not 0 <= match_score <= 100:
-            return f"row {index}: match_score {match_score} outside 0..100"
-        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
-            return f"row {index}: confidence is {confidence!r}"
-        if not 0 < confidence <= 1:
-            return f"row {index}: confidence {confidence} outside (0, 1]"
+        level = row.get("level")
+        if not isinstance(level, str) or level not in LEVEL_RANK:
+            return f"row {index}: level is {level!r}, not one of {models.LEVELS}"
+        stale = [key for key in RETIRED_KEYS if key in row]
+        if stale:
+            return f"row {index}: carries retired keys {stale}"
+        reasons = row.get("reasons")
+        if not isinstance(reasons, dict) or set(reasons) != {"held", "missing", "factors", "risks"}:
+            return f"row {index}: reasons is {reasons!r}"
     return None
 
 
-def _decision_monotone_in_score(payload: Mapping[str, object]) -> Optional[str]:
-    graded: List[Tuple[int, str, int]] = []
-    for row in _scored(payload):
-        match_score = row.get("match_score")
-        decision = row.get("decision")
-        if isinstance(match_score, bool) or not isinstance(match_score, int):
+def _job_sources_by_url(payload: Mapping[str, object]) -> Dict[str, Dict[str, object]]:
+    """Job sources whose url is a string named exactly once."""
+    jobs = _dicts(payload.get("jobs"))
+    urls = [job.get("url") for job in jobs]
+    return {
+        job["url"]: job
+        for job in jobs
+        if isinstance(job.get("url"), str) and urls.count(job.get("url")) == 1
+    }
+
+
+def _no_required_skills_is_insufficient(
+    payload: Mapping[str, object],
+) -> Optional[str]:
+    jobs = _job_sources_by_url(payload)
+    for index, row in enumerate(_scored(payload)):
+        job = jobs.get(row.get("url"))
+        if job is None or job.get("required_skills"):
             continue
-        if not isinstance(decision, str) or decision not in BAND_RANK:
-            return f"decision {decision!r} is not a known band"
-        graded.append((match_score, decision, BAND_RANK[decision]))
-    for low in graded:
-        for high in graded:
-            if high[0] > low[0] and high[2] < low[2]:
+        if row.get("level") != "insufficient_info":
+            return (
+                f"row {index}: job {row.get('url')!r} lists no required skills "
+                f"but scored {row.get('level')!r}"
+            )
+    return None
+
+
+def _levels(payload: Mapping[str, object]) -> Dict[int, str]:
+    """Level of every scored row, keyed by its position in ``matches``."""
+    rows = _rows(payload)
+    if not isinstance(rows, list):
+        return {}
+    return {
+        index: row["level"]
+        for index, row in enumerate(rows)
+        if isinstance(row, dict)
+        and "score_error" not in row
+        and row.get("level") in LEVEL_RANK
+    }
+
+
+def _dropping_held_skill_never_raises_level(
+    payload: Mapping[str, object],
+) -> Optional[str]:
+    """Taking away the candidate skills that hold a required term never helps."""
+    candidate = payload.get("candidate")
+    if not isinstance(candidate, dict) or not isinstance(candidate.get("skills"), list):
+        return None
+    skills = [item for item in candidate["skills"] if isinstance(item, str)]
+    if len(skills) != len(candidate["skills"]):
+        return None
+    before = _levels(payload)
+    if not before:
+        return None
+    terms = {
+        term
+        for job in _dicts(payload.get("jobs"))
+        if isinstance(job.get("required_skills"), list)
+        for term in job["required_skills"]
+        if isinstance(term, str)
+    }
+    for term in sorted(terms):
+        kept = [skill for skill in skills if not models.direct_skill_hold(skill, term)]
+        if len(kept) == len(skills):
+            continue
+        variant = dict(payload)
+        variant["candidate"] = dict(candidate, skills=kept)
+        after = _levels(variant)
+        for index, level in before.items():
+            new = after.get(index)
+            if new is not None and LEVEL_RANK[new] < LEVEL_RANK[level]:
                 return (
-                    f"score {high[0]} gives {high[1]} but score {low[0]} "
-                    f"gives the stronger {low[1]}"
+                    f"match {index}: dropping {term!r} from the candidate raised "
+                    f"{level!r} to {new!r}"
                 )
     return None
 
@@ -595,29 +733,24 @@ def _input_not_mutated(payload: Mapping[str, object]) -> Optional[str]:
     return None
 
 
-def _quoted_cases(
+def _risk_cases(
     payload: Mapping[str, object],
-) -> Tuple[Tuple[object, object], ...]:
-    """Pair every readable match source with every readable job source."""
-    candidate_source = payload.get("candidate")
-    if not isinstance(candidate_source, dict):
-        return ()
-    try:
-        candidate = models.CandidateProfile.from_json(candidate_source)
-    except ValueError:
-        return ()
+) -> Tuple[Tuple[object, object, object], ...]:
+    """Every readable match source paired with its posting and ``keep_risks``."""
+    postings = payload.get("postings")
+    if not isinstance(postings, dict):
+        postings = {}
     cases = []
-    for job_source in _dicts(payload.get("jobs")):
+    for match_source in _dicts(payload.get("matches")):
         try:
-            job = models.JobProfile.from_json(job_source)
+            row = models.MatchResult.from_json(match_source)
         except ValueError:
             continue
-        for match_source in _dicts(payload.get("matches")):
-            try:
-                row = models.MatchResult.from_json(match_source)
-            except ValueError:
-                continue
-            cases.append((row, score.keep_quoted(row, candidate, job)))
+        url = match_source.get("url")
+        posting = postings.get(url) if isinstance(url, str) else None
+        if posting is not None and not isinstance(posting, str):
+            continue
+        cases.append((row, posting, score.keep_risks(row, posting)))
     return tuple(cases)
 
 
@@ -632,62 +765,43 @@ def _is_subsequence(kept: Sequence[object], original: Sequence[object]) -> bool:
     return True
 
 
-def _keep_quoted_conserves_items(payload: Mapping[str, object]) -> Optional[str]:
-    for row, result in _quoted_cases(payload):
-        drops = result.evidence_dropped or ()
-        for name in score.QUOTED_LISTS:
-            original = getattr(row, name)
-            kept = getattr(result, name)
-            if original is None:
-                if kept is not None:
-                    return f"{name}: absent list became {kept!r}"
-                continue
-            if kept is None:
-                return f"{name}: present list became None"
-            dropped = tuple(drop.item for drop in drops if drop.list_name == name)
-            if len(kept) + len(dropped) != len(original):
-                return (
-                    f"{name}: {len(kept)} kept + {len(dropped)} dropped "
-                    f"!= {len(original)} original"
-                )
-            if not _is_subsequence(kept, original):
-                return f"{name}: kept {kept!r} is not a subsequence of {original!r}"
-            for item in dropped:
-                if item not in list(original):
-                    return f"{name}: dropped {item!r} was never in the list"
+def _keep_risks_conserves_items(payload: Mapping[str, object]) -> Optional[str]:
+    for row, _posting_text, result in _risk_cases(payload):
+        original = tuple(row.risks or ())
+        kept = tuple(result.risks or ())
+        dropped = tuple(
+            drop.item for drop in result.evidence_dropped or () if drop.list_name == "risks"
+        )
+        if len(kept) + len(dropped) != len(original):
+            return (
+                f"risks: {len(kept)} kept + {len(dropped)} dropped "
+                f"!= {len(original)} original"
+            )
+        if not _is_subsequence(kept, original):
+            return f"risks: kept {kept!r} is not a subsequence of {original!r}"
+        for item in dropped:
+            if item not in list(original):
+                return f"risks: dropped {item!r} was never in the list"
     return None
 
 
-def _keep_quoted_never_invents(payload: Mapping[str, object]) -> Optional[str]:
-    """A kept claim must literally contain a string from the raw sources.
+def _kept_risks_quote_the_posting(payload: Mapping[str, object]) -> Optional[str]:
+    """A kept risk names itself and quotes the posting verbatim.
 
-    The tokens are recomputed from the raw candidate and job JSON rather than
-    from the parsed profiles, and containment is plain substring containment, so
-    the check shares no code with the whole-token rule it is guarding.
+    Whitespace folding is reimplemented here with ``str.split`` rather than
+    borrowed from the scorer, so the check shares no code with the rule it guards.
     """
-    candidate_source = payload.get("candidate")
-    if not isinstance(candidate_source, dict):
-        return None
-    for job_source in _dicts(payload.get("jobs")):
-        tokens = models.evidence_tokens(candidate_source) | models.evidence_tokens(
-            job_source
-        )
-        try:
-            candidate = models.CandidateProfile.from_json(candidate_source)
-            job = models.JobProfile.from_json(job_source)
-        except ValueError:
-            continue
-        for match_source in _dicts(payload.get("matches")):
-            try:
-                row = models.MatchResult.from_json(match_source)
-            except ValueError:
-                continue
-            result = score.keep_quoted(row, candidate, job)
-            for name in score.QUOTED_LISTS:
-                for item in getattr(result, name) or ():
-                    text = str(item).lower()
-                    if not any(token in text for token in tokens):
-                        return f"{name}: kept {item!r}, which quotes no source token"
+    for _row, posting, result in _risk_cases(payload):
+        haystack = " ".join(posting.split()) if isinstance(posting, str) else None
+        for item in result.risks or ():
+            if not isinstance(item, dict):
+                return f"risks: kept non-object {item!r}"
+            text, quote = item.get("text"), item.get("quote")
+            if not isinstance(text, str) or not text.strip():
+                return f"risks: kept {item!r} with no text"
+            needle = " ".join(quote.split()) if isinstance(quote, str) else ""
+            if haystack is None or not needle or needle not in haystack:
+                return f"risks: kept {item!r}, whose quote is not in the posting"
     return None
 
 
@@ -699,31 +813,10 @@ def _match_result_roundtrip_is_superset(
             output = models.MatchResult.from_json(match_source).to_json()
         except ValueError:
             continue
-        lost = sorted(set(match_source) - set(output))
+        # Classifier outputs and retired score keys are stripped on purpose.
+        lost = sorted(set(match_source) - set(output) - models.COMPUTED)
         if lost:
             return f"roundtrip dropped keys: {', '.join(repr(key) for key in lost)}"
-    return None
-
-
-def _round_half_up(value: object) -> int:
-    with localcontext() as context:
-        context.prec = DECIMAL_PRECISION
-        return int(Decimal(value).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-
-
-def _half_up_matches_decimal(payload: Mapping[str, object]) -> Optional[str]:
-    numbers = payload.get("numbers")
-    if not isinstance(numbers, list):
-        return None
-    for value in numbers:
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            continue
-        if isinstance(value, float) and not math.isfinite(value):
-            continue
-        actual = score.half_up(value)
-        expected = _round_half_up(value)
-        if actual != expected:
-            return f"half_up({value!r}) == {actual}, ROUND_HALF_UP gives {expected}"
     return None
 
 
@@ -790,16 +883,21 @@ def _scaffold_always_validates(payload: Mapping[str, object]) -> Optional[str]:
 
 PROPERTIES: Tuple[Property, ...] = (
     Property("no_unhandled_exception", _no_unhandled_exception),
-    Property("score_and_confidence_in_range", _score_and_confidence_in_range),
-    Property("decision_monotone_in_score", _decision_monotone_in_score),
+    Property("level_known_and_no_score", _level_known_and_no_score),
+    Property(
+        "no_required_skills_is_insufficient", _no_required_skills_is_insufficient
+    ),
+    Property(
+        "dropping_held_skill_never_raises_level",
+        _dropping_held_skill_never_raises_level,
+    ),
     Property("deterministic", _deterministic),
     Property("input_not_mutated", _input_not_mutated),
-    Property("keep_quoted_conserves_items", _keep_quoted_conserves_items),
-    Property("keep_quoted_never_invents", _keep_quoted_never_invents),
+    Property("keep_risks_conserves_items", _keep_risks_conserves_items),
+    Property("kept_risks_quote_the_posting", _kept_risks_quote_the_posting),
     Property(
         "match_result_roundtrip_is_superset", _match_result_roundtrip_is_superset
     ),
-    Property("half_up_matches_decimal", _half_up_matches_decimal),
     Property("experience_monotone", _experience_monotone),
     Property("scaffold_always_validates", _scaffold_always_validates),
 )

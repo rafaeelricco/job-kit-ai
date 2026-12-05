@@ -29,8 +29,8 @@ date, so the two never collide.
 Two arguments, or a form no row matches → say which and stop without writing.
 `status:` is not read here; `job-apply` gates its own chain on `status: new`.
 
-Tailor from the live page whenever there is one. A dossier's `## The role` is
-a snapshot that may have gone stale. Page dead (404, expired, filled,
+Tailor from the live page whenever there is one. A dossier's `## Posting` is
+the page as scout last read it and may have gone stale. Page dead (404, expired, filled,
 withdrawn, or it prints that it is not accepting applications) → stop. Record
 the company, title, required and preferred requirements, and every printed
 domain, seniority, product, stack alias, and supported exact term.

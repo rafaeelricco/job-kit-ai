@@ -536,7 +536,7 @@ class ReviewOpportunityChecks(unittest.TestCase):
 
 class RunnerTests(unittest.TestCase):
     @staticmethod
-    def scorer_events(command, content='[{"match_score": 79}]', report="**Match score: 79.**",
+    def scorer_events(command, content='[{"level": "strong"}]', report="**Fit level: Strong.**",
                       failed=False, cwd="/ws", before=()):
         events = [{"type": "system", "subtype": "init", "cwd": cwd}, *before]
         events += [
@@ -554,43 +554,58 @@ class RunnerTests(unittest.TestCase):
         case = next(c for c in resume_review.CASES if c.name == "selected_job_evidence")
         command = "py -3 D:/frozen/skill/job-match/scripts/score.py < score_in.json"
         for failed, report, content, passes in (
-            (False, "**Score: 79, `possible_match`, confidence 0.90.**", '[{"match_score": 79}]', True),
-            (False, "**Match score: 78.**", '[{"match_score": 79}]', False),
-            (True, "**Score: 79.**", '[{"match_score": 79}]', False),
-            (False, "**Score: 79.**", [{"type": "text", "text": '[{"match_score": 79}]'}], True),
-            (False, "**Score: 79.**", '[{"match_score": 79, "score_error": "x"}]', False),
+            (False, "**Fit level: Strong.** Every must-have is held.", '[{"level": "strong"}]', True),
+            (False, "**Fit level: Medium.**", '[{"level": "strong"}]', False),
+            (True, "**Fit level: Strong.**", '[{"level": "strong"}]', False),
+            (False, "**Strong**", [{"type": "text", "text": '[{"level": "strong"}]'}], True),
+            (False, "**Strong**", '[{"level": "strong", "score_error": "x"}]', False),
+            (False, "**Excellent match**", '[{"level": "excellent_match"}]', False),
+            (False, "**Match score: 79.**", '[{"match_score": 79}]', False),
+            (False, "**Strong**", '[{"level": 3}]', False),
         ):
             with self.subTest(failed=failed, report=report, content=content):
                 run = resume_review.read_stream(self.scorer_events(command, content, report, failed))
                 self.assertEqual(all(check(run) is None for check in case.checks), passes)
                 self.assertEqual(bool(run.error), failed)
 
-    def test_selected_job_evidence_finds_the_computed_score_in_any_report_layout(self):
+    def test_selected_job_evidence_finds_the_computed_level_in_any_report_layout(self):
         case = next(c for c in resume_review.CASES if c.name == "selected_job_evidence")
-        for report, passes in (
-            ("| Match score | 79 |", True),
-            ("| Match score | 79/100 |", True),
-            ("The match score is **79/100**.", True),
-            ("**Decision:** possible_match · **Score:** 79", True),
-            ("Score — 79", True),
-            ("1. **Score:** 79", True),
-            ("Match score = 79", True),
-            ("## Lumen Pay — Match score: 79", True),
-            ("| Job | Score | Decision |\n|---|---|---|\n| Lumen Pay | 79 | possible_match |", True),
-            ("Match score (0-100): 79", True),
-            ("Fit: possible_match (79/100)", True),
-            ("| Match score | 78 |", False),
-            ("Score — 790", False),
-            ("Score: 0.79", False),
-            ("Lumen Pay: 79, possible_match", False),
-            ("**Match score: 72/100** (possible_match). Pay band $80k-$95k. 79 applicants.", False),
-            ("Match score: 72/100 · strong_match starts at 79", False),
-            ("| Job | Score | Applicants |\n|---|---|---|\n| Lumen Pay | 72 | 79 |", False),
+        for level, report, passes in (
+            ("strong", "| Level | Strong |", True),
+            ("strong", "## Strong\n\n- Lumen Pay — Senior Engineer", True),
+            ("strong", "**Fit level:** strong", True),
+            ("strong", "Level: STRONG", True),
+            ("strong", "Lumen Pay is a strong fit: every must-have is held.", True),
+            ("strong", "level `strong`", True),
+            ("strong", "## Medium\n\n- Lumen Pay", False),
+            ("strong", "Strongest proof: the payments migration.", False),
+            ("strong", "You are strongly positioned.", False),
+            ("strong", "Match score: 79/100", False),
+            ("perfect_fit", "## Perfect fit", True),
+            ("perfect_fit", "Level: perfect_fit", True),
+            ("perfect_fit", "PERFECT FIT — Lumen Pay", True),
+            ("perfect_fit", "A perfect match for your stack.", False),
+            ("insufficient_info", "## Insufficient info", True),
+            ("insufficient_info", "Level: insufficient_info", True),
+            ("insufficient_info", "The posting gives insufficient detail.", False),
+            ("medium", "## Medium", True),
+            ("low", "## Low\n\n- Lumen Pay: two must-haves missing", True),
+            ("low", "Lowest pay band in the list.", False),
+            ("low", "### Medium\n\n- Lumen Pay\n  Risks: on-call load is low.", False),
+            ("strong", "### Medium\n\n- Lumen Pay\n  Held: Python — strong evidence in E1.B1", False),
+            ("medium", "### Strong\n\n- Lumen Pay\n  Risks: medium on-call load", False),
+            ("low", "### Perfect fit\n\n- Lumen Pay\n  Turnover is low.", False),
+            ("strong", "| Level | Medium |\n\nLumen Pay has strong backing.", False),
         ):
-            with self.subTest(report=report):
-                run = resume_review.read_stream(
-                    self.scorer_events("python3 /frozen/score.py < score_in.json", report=report))
+            with self.subTest(level=level, report=report):
+                run = resume_review.read_stream(self.scorer_events(
+                    "python3 /frozen/score.py < score_in.json",
+                    content=json.dumps([{"level": level}]), report=report))
                 self.assertEqual(all(check(run) is None for check in case.checks), passes)
+
+    def test_level_labels_cover_the_scorer_levels(self):
+        models = load(SKILL / "job-match" / "scripts" / "models.py")
+        self.assertEqual(tuple(resume_review.LEVEL_LABELS), models.LEVELS)
 
     def test_selected_job_evidence_credits_only_a_simple_scorer_calls_printed_stdout(self):
         case = next(c for c in resume_review.CASES if c.name == "selected_job_evidence")
@@ -616,29 +631,29 @@ class RunnerTests(unittest.TestCase):
             ("python3 \r/frozen/score.py < in.json", False),
             ("python3 -X pycache_prefix=/tmp/x /frozen/score.py < in.json", False),
             ("python3 /fro*/score.py < in.json", False),
-            ("python3 /frozen/score.py \"x<<true\" 2>/dev/null </missing\necho '[{\"match_score\": 79}]'\ntrue", False),
-            ("python3 /frozen/score.py <<$'EOF' 2>/dev/null </missing\necho '[{\"match_score\": 79}]'\nEOF", False),
+            ("python3 /frozen/score.py \"x<<true\" 2>/dev/null </missing\necho '[{\"level\": \"strong\"}]'\ntrue", False),
+            ("python3 /frozen/score.py <<$'EOF' 2>/dev/null </missing\necho '[{\"level\": \"strong\"}]'\nEOF", False),
             ("python3 C:/Users/RUNNER~1/frozen/score.py < C:/Users/RUNNER~1/in.json", True),
             ("python3 ~/frozen/score.py < in.json", False),
             ("python3 /frozen/score.py < in.json \u00b2> /tmp/x", False),
             ("python3 /frozen/score.py < in.json >&\u00b9", False),
-            ("python3 /frozen/score.py <<\\true 1<>/dev/null\ntrue\necho '[{\"match_score\": 79}]'\n\\true", False),
-            ("python3 /frozen/score.py <<'true'\nx\\\ntrue\necho '[{\"match_score\": 79}]'\ntrue", False),
+            ("python3 /frozen/score.py <<\\true 1<>/dev/null\ntrue\necho '[{\"level\": \"strong\"}]'\n\\true", False),
+            ("python3 /frozen/score.py <<'true'\nx\\\ntrue\necho '[{\"level\": \"strong\"}]'\ntrue", False),
             ("python3 /frozen/score.py < in.json 01> /dev/null", False),
             ("python3 /frozen/score.py < in.json 1<> /dev/null", False),
-            ("python3 /missing/score.py || printf '[{\"match_score\":79}]'", False),
-            ("python3 /frozen/score.py < in.json; echo '[{\"match_score\":79}]'", False),
+            ("python3 /missing/score.py || printf '[{\"level\":\"strong\"}]'", False),
+            ("python3 /frozen/score.py < in.json; echo '[{\"level\":\"strong\"}]'", False),
             ("cat in.json | python3 /frozen/score.py", False),
             ("python3 /frozen/score.py < in.json | tee out.json", False),
-            ("python3 /frozen/score.py <<'EOF'\n{\"job\": 1}\nEOF\necho '[{\"match_score\":79}]'", False),
+            ("python3 /frozen/score.py <<'EOF'\n{\"job\": 1}\nEOF\necho '[{\"level\":\"strong\"}]'", False),
             ("python3 /frozen/score.py <<'EOF'\n{\"job\": 1}", False),
             ("python3 /frozen/score.py <<EOF\n$(python3 -c 'print(1)')\nEOF", False),
             ("python3 /frozen/score.py <<< \"$(cat in.json)\"", False),
             ("python3 -c 'print(1)' /frozen/score.py", False),
             ("python3 -uc 'print(1)#/score.py'", False),
             ("python3 -Im json.tool /frozen/score.py", False),
-            ("python3 - /frozen/score.py <<'EOF'\nprint('[{\"match_score\": 79}]')\nEOF", False),
-            ("python3 /missing/score.py < in#.json; echo '[{\"match_score\": 79}]'", False),
+            ("python3 - /frozen/score.py <<'EOF'\nprint('[{\"level\": \"strong\"}]')\nEOF", False),
+            ("python3 /missing/score.py < in#.json; echo '[{\"level\": \"strong\"}]'", False),
             ("python3 /frozen/score.py < in.json # run scorer", False),
         ):
             with self.subTest(command=command):
@@ -650,8 +665,8 @@ class RunnerTests(unittest.TestCase):
             with self.subTest(operator=operator):
                 run = resume_review.read_stream(self.scorer_events(
                     f"python3 /frozen/score.py < in.json {operator} /tmp/scored.json"))
-                self.assertEqual(run.match_scores, ())
-                problem = resume_review.reports_computed_match_score(run)
+                self.assertEqual(run.levels, ())
+                problem = resume_review.reports_computed_level(run)
                 self.assertIn("redirects its stdout away from the tool result", problem)
 
     def test_only_the_frozen_scorer_is_trusted_when_scorer_paths_are_given(self):
@@ -679,7 +694,7 @@ class RunnerTests(unittest.TestCase):
                 run = resume_review.read_stream(
                     self.scorer_events(f"python3 {script} < in.json", cwd=cwd, before=before),
                     scorers=scorers)
-                self.assertEqual(resume_review.reports_computed_match_score(run) is None, passes)
+                self.assertEqual(resume_review.reports_computed_level(run) is None, passes)
 
     def test_trusted_scorers_include_the_physical_workspace_path(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -697,7 +712,7 @@ class RunnerTests(unittest.TestCase):
                     run = resume_review.read_stream(
                         self.scorer_events(f"python3 '{spelled}' < in.json", cwd=str(root.resolve())),
                         scorers=trusted)
-                    self.assertIsNone(resume_review.reports_computed_match_score(run))
+                    self.assertIsNone(resume_review.reports_computed_level(run))
 
     def test_read_stream_takes_final_result_and_bash_commands(self):
         events = [
@@ -1037,15 +1052,15 @@ class EvidenceBenchmarkTests(unittest.TestCase):
                         "input": {"command": f"python3 '{scorer}' < in.json"}}]}},
                     {"type": "user", "message": {"content": [{
                         "type": "tool_result", "tool_use_id": "score-call",
-                        "content": '[{"match_score": 79}]'}]}},
-                    {"type": "result", "result": "**Match score: 79.**"},
+                        "content": '[{"level": "strong"}]'}]}},
+                    {"type": "result", "result": "**Fit level: Strong.**"},
                 ))
                 def session(*args, **kwargs):
                     tamper(root, snapshot)
                     return mock.Mock(returncode=0, stdout=stdout, stderr="")
                 with mock.patch.object(resume_review.subprocess, "run", side_effect=session):
                     run, _ = resume_review.run_case(case, root, None, snapshot)
-                self.assertEqual(run.match_scores, (79,) if credited else ())
+                self.assertEqual(run.levels, ("strong",) if credited else ())
                 self.assertEqual(any("changed during the session" in reason
                                      for reason in run.scorer_rejections), not credited)
 

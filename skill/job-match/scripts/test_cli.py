@@ -38,7 +38,7 @@ def run_script(name, payload):
 
 
 class CliContractTests(unittest.TestCase):
-    def test_score_object_and_legacy_array_inputs(self):
+    def test_score_object_input_and_legacy_array_rejected(self):
         object_result = run_script(
             "score.py",
             {
@@ -79,8 +79,15 @@ class CliContractTests(unittest.TestCase):
         object_row = json.loads(object_result.stdout)[0]
         self.assertEqual(object_row["score_breakdown"]["experience"], 10)
         self.assertEqual(object_row["score_breakdown"]["role_type"], 15)
-        self.assertEqual(legacy_result.returncode, 0)
-        self.assertEqual(json.loads(legacy_result.stdout)[0]["match_score"], 100)
+        # No required skills printed: the posting cannot be judged.
+        self.assertEqual(object_row["level"], "insufficient_info")
+        self.assertNotIn("match_score", object_row)
+        # The legacy bare-array payload is no longer accepted.
+        self.assertEqual(legacy_result.returncode, 1)
+        self.assertEqual(
+            json.loads(legacy_result.stdout),
+            {"score_error": "stdin must be a candidate/jobs/matches object"},
+        )
 
     def test_scaffold_preserves_order_duplicates_spelling_and_warnings(self):
         result = run_script(

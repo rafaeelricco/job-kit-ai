@@ -50,16 +50,17 @@ fall through to default selection, or replace a skipped link with a later one.
 Otherwise glob `scout/jobs/`, read each dossier per
 `job-store/references/flows/flow-read.md`, and keep those that are
 apply-eligible per `job-store/references/flows/flow-queue.md` (clause 5 is the
-Skipped outcome below, not a drop) with `bucket: direct`, integer
-`score >= 8`, and no valid current plan. `--channel` keeps only that
+Skipped outcome below, not a drop) and with no valid current plan. The match level
+is checked when scout first saves a row (`job-scout/references/flows/flow-match-gate.md`)
+and is never stored. A `/job-scout refresh` that re-scores a row `low` or
+`insufficient_info` leaves it `status: new`, so it can still be queued here; run
+`/job-match` to re-check fit before prepping. `--channel` keeps only that
 `channel`. `--ats` additionally keeps only a dossier whose `url` host
 resolves to an ATS family it names per
 `job-store/references/schemas/schema-dossier.md` "ATS family"; `other` is
 dropped. A dropped dossier is not a `Skipped` outcome: it never enters the
 queue.
-Sort by Posting-facts `match_score` descending — a dossier with no such row, or a
-non-integer value, sorts after every scored one — then `first_seen` descending,
-then filename; take the first `<n>`.
+Sort by `first_seen` descending, then filename; take the first `<n>`.
 
 `{slug}` is the dossier filename minus `.md`, never rebuilt from company and title.
 
@@ -139,7 +140,7 @@ then write `scout/applications/{slug}/plan.json` per
 target so a reader never sees a half-written plan), then
 `scout/applications/{slug}/package.md`: the package
 `job-apply/references/formats/format-package.md` defines — `### Ad`, `### CV`,
-`### Form` — written to file instead of printed, the `### Ad` eligibility and match lines
+`### Form` — written to file instead of printed, the `### Ad` eligibility line
 included; `### Authored` and
 `### Cleared` are apply-time sections and never appear here. `### Skipped` and
 `### Unfinished` are run-level and never go in the file.
@@ -196,18 +197,15 @@ structure; all three headings remain present:
     S1. {title} · {company} · {salary field value or —}
         {ats, or channel when ats is null} · CV: {cv basename}
         plan: {slug}.md · {prepared_at} · {cv_sha256}
-        match: {match_score · match_decision from the dossier's Posting facts, or —}
         not-evidenced: {match-report.md `miss:` line, or —}
 
     ### Needs answers
     A1. {title} · {company}
-        match: {match_score · match_decision, or —}
         {count} answers · {first needs_you[].why}{ · +N more when present}
         package: scout/applications/{slug}/package.md
 
     ### External blockers
     B1. {title} · {company}
-        match: {match_score · match_decision, or —}
         {count} blockers · {first exact walls[] value}{ · +N more when present}
         package: scout/applications/{slug}/package.md
 
