@@ -13,7 +13,7 @@ the `miss:` line; the remaining fields are for the operator.
     preservation: roles {recovered}/{expected} · raw bullets {recovered}/{expected} · identity (name and contacts, not the Headline) {PASS|FAIL} · education {PASS|FAIL} · employers {PASS|FAIL} · locations {PASS|FAIL}
     bullets: {expected} total · {n} byte-for-byte · {m} approved variants · roles: {expected} preserved in order
     summary: recomposed sentences 1+3 | recomposed sentence 1 | base block kept | base has none
-    cv: v2 · headline {printed positions spelling | base} · variants {n} · order {base | reordered}
+    cv: v2 · headline {printed posting spelling | base} · variants {n} · order {base | reordered}
     skills: {count} visible tokens · {in} in · {out} out · ad terms {hit}/{total}
     page: {final pages}/{compiled baseline pages} · base PDF stale: {yes|no}
     parse: default {blocks recovered}/{blocks total} blocks, {terms matched}/{terms total} terms · layout {blocks recovered}/{blocks total} blocks, {terms matched}/{terms total} terms
@@ -35,7 +35,7 @@ bullet, or a moved role, is forbidden and never appears.
 
 | change                 | what                                   | why                                                                                            |
 | ---------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Headline               | `{before}` → `{after}`                 | posting title matches `positions` `{entry}`                                                    |
+| Headline               | `{before}` → `{after}`                 | posting title matches `positions` slug `{entry}`                                               |
 | Bullet variant         | `{company}` · `{replaces}`             | variant prints `{required terms}`                                                              |
 | Bullet variant skipped | `{company}` · `{replaces}`             | matched {0\|n} bullets / role unmapped / `never_say` / unverified number / fit revert          |
 | Bullet order           | `{company}` · `{moved bullet opening}` | prints required term `{term}`                                                                  |

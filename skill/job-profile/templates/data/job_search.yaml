@@ -7,7 +7,13 @@
 #
 #   date_posted              One window: 24_hours, week, month, or all_time.
 #
-#   positions                Job titles to search, in priority order.
+#   positions                Role slugs to search, in priority order:
+#                            lowercase-hyphenated, no level words
+#                            (fullstack-engineer, not "Senior Full-Stack Engineer").
+#
+#   seniority                Levels to keep: intern, junior, mid, senior, staff,
+#                            principal. Empty → any level. A title with no level
+#                            word is judged from the posting.
 #
 #   location.search_in       Markets to search, or worldwide.
 #
@@ -54,7 +60,8 @@ job_types:
 
 date_posted: "" # one of 24_hours, week, month, all_time
 
-positions: [] # confirm target titles; empty → Gap until set
+positions: [] # confirm target role slugs; empty → Gap until set
+seniority: [] # empty → any level
 
 location:
   search_in: [] # markets to search, or worldwide; empty → scout STOP until set

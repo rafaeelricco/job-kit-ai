@@ -9,6 +9,7 @@ computed: cells are evidence codes read by ``classify``
 """
 
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -30,6 +31,9 @@ from models import (
     holder,
     stack_score,
 )
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-store", "scripts"))
+from roles import role_match  # noqa: E402
 
 
 # Legal range of each evidence cell. Points are evidence codes read by
@@ -113,17 +117,11 @@ def experience_points(
     return EXPERIENCE_MET if candidate_years >= int(match.group()) else EXPERIENCE_SHORT
 
 
-def _words(text: object) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip()
-
-
 def role_type_points(title: str, roles: Sequence[str]) -> Optional[int]:
-    """Match a candidate role as whole normalized words within the job title."""
+    """A candidate role slug matched within the job title (job-store roles.role_match)."""
     if not roles:
         return None
-    haystack = f" {_words(title)} "
-    hit = any(f" {_words(role)} " in haystack for role in roles if _words(role))
-    return ROLE_HELD if hit else 0
+    return ROLE_HELD if role_match(title, roles) else 0
 
 
 def derive(

@@ -7,7 +7,9 @@ date. Lists are http(s) URLs or absolute file paths (the flow resolves
 Profile-root paths). A Lever EU host is skipped, never sent to api.lever.co.
 
 stdin: {"route": {<pack route>}, "slugs": ["acme", ...], "lists": ["https://…", "D:/…/greenhouse.csv"],
-        "positions": ["Senior Software Engineer", ...], "date_posted": "week", "now": "2026-10-22T12:00:00Z"}
+        "positions": ["software-engineer", ...], "seniority": ["senior"], "date_posted": "week",
+        "now": "2026-10-22T12:00:00Z"}
+`positions` are role slugs; `seniority` (optional, [] = any) drops a title whose level word is outside it.
 stdout: {"candidates": [{"slug", "company", "title", "url", "date", "location", "matched_query"}, ...],
          "slugs": [{"slug", "status": "ok" | "failed", "error", "items", "kept"}, ...],
          "lists": [{"source", "status": "ok" | "failed", "slugs", "skipped"}, ...]}
@@ -26,6 +28,7 @@ import csv
 import http.client
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -35,6 +38,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-store", "scripts"))
+from roles import constraints_error, level_allowed, role_match  # noqa: E402
 
 WORKERS = 4  # concurrent GETs to the route host; pacing, not a coverage limit
 ATTEMPTS = 5
@@ -116,15 +122,6 @@ def resolve(node: object, path: str) -> object:
     return node
 
 
-def words(text: str) -> List[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
-
-
-def contains_words(title: List[str], position: List[str]) -> bool:
-    size = len(position)
-    return size > 0 and any(title[i:i + size] == position for i in range(len(title) - size + 1))
-
-
 def url_slug(raw: str, ats: str) -> Optional[str]:
     parts = urlsplit(raw.strip())
     host = (parts.hostname or "").lower()
@@ -164,14 +161,14 @@ def list_slugs(text: str, ats: str) -> Tuple[List[Tuple[str, str]], int]:
     return rows, skipped
 
 
-def keep(item: dict, route: dict, positions: List[str], since: Optional[datetime]) -> Optional[dict]:
+def keep(item: dict, route: dict, positions: List[str], seniority: List[str],
+         since: Optional[datetime]) -> Optional[dict]:
     title = resolve(item, route["title"])
     url = resolve(item, route["posting_url"])
     if not isinstance(title, str) or not isinstance(url, str) or not url:
         return None
-    tokens = words(title)
-    matched = next((p for p in positions if contains_words(tokens, words(p))), None)
-    if matched is None:
+    matched = role_match(title, positions)
+    if matched is None or not level_allowed(title, seniority):
         return None
     if route.get("listed"):
         listed = resolve(item, route["listed"])
@@ -237,7 +234,7 @@ def read_lists(lists: List[str], ats: str, fetch: Callable[..., tuple],
     return rows, reports
 
 
-def scan_slug(slug: str, route: dict, positions: List[str], since: Optional[datetime],
+def scan_slug(slug: str, route: dict, positions: List[str], seniority: List[str], since: Optional[datetime],
               fetch: Callable[..., tuple], sleep: Callable[[float], None]) -> Tuple[Dict[str, object], List[dict]]:
     report: Dict[str, object] = {"slug": slug, "status": "failed", "error": "", "items": 0, "kept": 0}
     status, body = get(route["url"].replace("{slug}", quote(slug, safe="")), fetch, sleep)
@@ -253,7 +250,7 @@ def scan_slug(slug: str, route: dict, positions: List[str], since: Optional[date
     if not isinstance(items, list):
         report["error"] = "items path {0!r} missing".format(route["items"])
         return report, []
-    kept = [k for k in (keep(i, route, positions, since) for i in items if isinstance(i, dict)) if k]
+    kept = [k for k in (keep(i, route, positions, seniority, since) for i in items if isinstance(i, dict)) if k]
     report.update(status="ok", items=len(items), kept=len(kept))
     return report, kept
 
@@ -382,7 +379,7 @@ def prepare_boards(route: dict, spec: dict, entries: List[Tuple[str, str, str]],
     return prepared
 
 
-def scan_board(board: dict, route: dict, spec: dict, positions: List[str], since: Optional[datetime],
+def scan_board(board: dict, route: dict, spec: dict, positions: List[str], seniority: List[str], since: Optional[datetime],
                fetch: Callable[..., tuple], sleep: Callable[[float], None]) -> Tuple[Dict[str, object], List[dict]]:
     report: Dict[str, object] = {
         "company_id": board["company_id"], "name": board["name"], "slug": board["slug"],
@@ -429,7 +426,7 @@ def scan_board(board: dict, route: dict, spec: dict, positions: List[str], since
             if listed is not MISSING and not isinstance(listed, bool):
                 report["error"] = "job {0} has an invalid {1} value".format(index, paths["listed"])
                 return report, []
-        candidate = keep(item, paths, positions, since)
+        candidate = keep(item, paths, positions, seniority, since)
         if candidate is not None:
             candidate.update(slug=board["slug"], company=board["name"])
             candidate["api_evidence"] = {
@@ -440,7 +437,7 @@ def scan_board(board: dict, route: dict, spec: dict, positions: List[str], since
     return report, kept
 
 
-def collect_boards(payload: dict, route: dict, positions: List[str], since: Optional[datetime],
+def collect_boards(payload: dict, route: dict, positions: List[str], seniority: List[str], since: Optional[datetime],
                    lists: List[str], fetch: Callable[..., tuple],
                    sleep: Callable[[float], None]) -> Tuple[int, Dict[str, object]]:
     if payload.get("slugs", []):
@@ -454,7 +451,7 @@ def collect_boards(payload: dict, route: dict, positions: List[str], since: Opti
     boards = prepare_boards(route, spec, entries, disabled, listed)
 
     def work(board: dict):
-        return scan_board(board, route, spec, positions, since, fetch, sleep)
+        return scan_board(board, route, spec, positions, seniority, since, fetch, sleep)
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         results = list(pool.map(work, boards))
@@ -485,8 +482,10 @@ def collect(payload: object, fetch: Callable[..., tuple],
         if route.get(key) is not None and not isinstance(route[key], str):
             return bad("route.{0} must be a string".format(key))
     positions = payload.get("positions")
-    if not isinstance(positions, list) or not all(isinstance(p, str) for p in positions):
-        return bad("positions must be an array of strings")
+    seniority = payload.get("seniority", [])
+    error = constraints_error(positions, seniority)
+    if error:
+        return bad(error)
     slugs = payload.get("slugs", [])
     lists = payload.get("lists", [])
     for key, value in (("slugs", slugs), ("lists", lists)):
@@ -504,7 +503,7 @@ def collect(payload: object, fetch: Callable[..., tuple],
     since = now - timedelta(days=days) if days else None
 
     if "boards" in payload:
-        return collect_boards(payload, route, positions, since, lists, fetch, sleep)
+        return collect_boards(payload, route, positions, seniority, since, lists, fetch, sleep)
 
     ordered: Dict[str, Tuple[str, str]] = {}  # lowercased slug → (slug, name)
     for slug in slugs:
@@ -516,7 +515,7 @@ def collect(payload: object, fetch: Callable[..., tuple],
 
     def work(entry: Tuple[str, str]) -> Tuple[Dict[str, object], List[dict]]:
         slug, name = entry
-        report, kept = scan_slug(slug, route, positions, since, fetch, sleep)
+        report, kept = scan_slug(slug, route, positions, seniority, since, fetch, sleep)
         for candidate in kept:
             candidate.update(slug=slug, company=name)
         return report, kept

@@ -15,7 +15,7 @@ and every `job_search.yaml` key:
   drive authorization answers and must never be inferred from residence.
 
 - work model, job types, date filters
-- positions, `location.search_in` (list | `worldwide`),
+- positions (role slugs), seniority (`[]` = any), `location.search_in` (list | `worldwide`),
   `location.exclude_hire_from`,
   `exclude_companies`
 - salary min and target (currency, monthly and annual each), `bonus`, `equity`, `salary_history.last`, notice, relocation,

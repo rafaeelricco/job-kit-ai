@@ -55,14 +55,15 @@ Print `Profile root: /abs/path` before the first diff of the session.
 
 ## `job_search.yaml` — writable keys
 
-| Key                            | Shape                                              |
-| ------------------------------ | -------------------------------------------------- |
-| `positions`                    | list of strings                                    |
-| `location.search_in`           | list of strings, or `worldwide` only when explicit |
-| `location.exclude_hire_from`   | list of strings                                    |
-| `exclude_companies`            | list of strings                                    |
-| `work_model.*` / `job_types.*` | bool, only when explicit                           |
-| `date_posted`                  | one of `24_hours`, `week`, `month`, `all_time`     |
+| Key                            | Shape                                                            |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `positions`                    | list of role slugs (`job-store/scripts/roles.py` `is_slug`)      |
+| `seniority`                    | list from `intern junior mid senior staff principal`; `[]` = any |
+| `location.search_in`           | list of strings, or `worldwide` only when explicit               |
+| `location.exclude_hire_from`   | list of strings                                                  |
+| `exclude_companies`            | list of strings                                                  |
+| `work_model.*` / `job_types.*` | bool, only when explicit                                         |
+| `date_posted`                  | one of `24_hours`, `week`, `month`, `all_time`                   |
 
 Nothing else in this file is written, except by the legacy moves below. When
 scout preflight (or the operator) names a key still present in `job_search.yaml`
@@ -134,6 +135,13 @@ After a yes that writes `positions`: if `data/profile_card.yaml` exists, also
 clear `primary_role` in that file in the **same** confirm cycle (show it empty
 in the diff). Do not rewrite other card fields; do not invent a full refresh —
 that is `card refresh`.
+
+Legacy `positions` (an entry with spaces, capitals, or a level word): offer a
+migration in one confirm cycle. Lowercase each entry, drop level words
+(`job-store/scripts/roles.py` `LEVEL_WORDS`), join the remaining words with `-`,
+and keep the first of entries whose hyphen-free forms are equal. If the dropped
+level words agree, propose them as `seniority`; otherwise propose `[]`. Show the
+full diff and write nothing until the user says yes.
 
 ## `search_packs.yaml` — writable
 

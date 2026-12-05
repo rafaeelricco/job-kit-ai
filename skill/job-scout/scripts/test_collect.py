@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from collect import collect
 
 NOW = "2026-10-22T12:00:00Z"
-POSITIONS = ["Senior Software Engineer", "Backend Engineer"]
+POSITIONS = ["software-engineer", "backend-engineer"]
 
 GREENHOUSE = {
     "kind": "board",
@@ -103,7 +103,7 @@ class CollectTests(unittest.TestCase):
         first = next(c for c in out["candidates"] if c["slug"] == "b3")
         self.assertEqual(first["company"], "Co b3")
         self.assertEqual(first["location"], "Remote")
-        self.assertEqual(first["matched_query"], "Senior Software Engineer")
+        self.assertEqual(first["matched_query"], "software-engineer")
 
     def test_title_listed_and_date_filters(self):
         route = dict(GREENHOUSE, listed="isListed", date="published")
@@ -124,14 +124,40 @@ class CollectTests(unittest.TestCase):
             "positions": POSITIONS, "date_posted": "week", "now": NOW}, fetch)
         self.assertEqual(code, 0)
         self.assertEqual([(c["url"], c["matched_query"]) for c in out["candidates"]], [
-            (base + "1", "Senior Software Engineer"),
-            (base + "6", "Backend Engineer"),
-            (base + "7", "Senior Software Engineer"),
-            (base + "5", "Backend Engineer"),
+            (base + "1", "software-engineer"),
+            (base + "6", "backend-engineer"),
+            (base + "7", "software-engineer"),
+            (base + "5", "backend-engineer"),
         ])
         self.assertEqual(out["candidates"][1]["date"], "2026-10-20T00:00:00Z")
         self.assertEqual(out["candidates"][3]["date"], "")
         self.assertEqual((out["slugs"][0]["items"], out["slugs"][0]["kept"]), (8, 4))
+
+    def test_seniority_drops_excluded_title_levels_and_keeps_unknown(self):
+        base = "https://boards.greenhouse.io/acme/jobs/"
+        jobs = [{"title": t, "absolute_url": base + str(n)} for n, t in enumerate([
+            "Senior Full-Stack Engineer", "Staff Software Engineer", "Backend Engineer II",
+            "Backend Engineer", "Sr. Software Engineer", "Junior Fullstack Engineer"])]
+        fetch = make_fetch({gh_url("acme"): ok({"jobs": jobs})})
+        code, out = self.run_collect({
+            "route": GREENHOUSE, "slugs": ["acme"], "lists": [],
+            "positions": ["fullstack-engineer", "software-engineer", "backend-engineer"],
+            "seniority": ["senior"], "date_posted": "all_time", "now": NOW}, fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual([(c["title"], c["matched_query"]) for c in out["candidates"]], [
+            ("Senior Full-Stack Engineer", "fullstack-engineer"),
+            ("Backend Engineer", "backend-engineer"),
+            ("Sr. Software Engineer", "software-engineer"),
+        ])
+
+    def test_rejects_legacy_titles_and_off_ladder_seniority(self):
+        fetch = make_fetch({})
+        good = {"route": GREENHOUSE, "slugs": [], "lists": [], "positions": POSITIONS,
+                "date_posted": "", "now": NOW}
+        for payload in (dict(good, positions=["Senior Software Engineer"]), dict(good, seniority=["lead"])):
+            code, out = self.run_collect(payload, fetch)
+            self.assertEqual(code, 1)
+            self.assertIn("collect_error", out)
 
     def test_failed_slug_and_list_are_reported_not_zero(self):
         responses = {

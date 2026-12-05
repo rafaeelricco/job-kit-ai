@@ -673,7 +673,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("the pack declares its surfaces; a run never adds one", search)
         self.assertIn("an expanded pack formulation, or a `positions[]` entry on a `kind: board` or `kind: careers` route", schema)
         self.assertIn("outside a declared careers route", search)
-        self.assertIn("use the board route's whole-word `positions[]` title matching rule", search)
+        self.assertIn("use the board route's `positions[]` and `seniority` title rule", search)
         self.assertIn("is not a provenance and the row does not persist", schema)
 
     def test_board_slugs_are_discovered_new_first(self):

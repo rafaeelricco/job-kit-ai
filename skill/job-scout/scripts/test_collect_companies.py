@@ -13,7 +13,7 @@ ROWS = [
     ["EU-001", "EU", "A", "Euro", "eightfold", "euro"],
     ["US-002", "US", "C", "Late", "greenhouse", "late"],
 ]
-POSITIONS = ["Software Engineer", "Product Engineer"]
+POSITIONS = ["software-engineer", "product-engineer"]
 
 
 def gh(*titles):
@@ -51,9 +51,11 @@ class CollectTest(unittest.TestCase):
         return p
 
     def test_title_match_is_whole_word_and_ordered(self):
-        self.assertEqual(title_match("Senior Software Engineer, AI", POSITIONS), "Software Engineer")
-        self.assertIsNone(title_match("Software Engineering Manager", POSITIONS))
-        self.assertEqual(title_match("product engineer (remote)", POSITIONS), "Product Engineer")
+        self.assertEqual(title_match("Senior Software Engineer, AI", POSITIONS, []), "software-engineer")
+        self.assertIsNone(title_match("Software Engineering Manager", POSITIONS, []))
+        self.assertEqual(title_match("product engineer (remote)", POSITIONS, []), "product-engineer")
+        self.assertIsNone(title_match("Software Engineer II", POSITIONS, ["senior"]))
+        self.assertEqual(title_match("Product Engineer", POSITIONS, ["senior"]), "product-engineer")
 
     def test_bad_payload_is_a_collect_error(self):
         code, out = collect({"state": self.state}, Fake({}), "2026-10-22T00:00:00+00:00")
@@ -70,7 +72,7 @@ class CollectTest(unittest.TestCase):
         self.assertEqual([c["title"] for c in out["candidates"]], ["Senior Software Engineer"])
         row = out["candidates"][0]
         self.assertEqual((row["company"], row["source"], row["channel"], row["matched_query"], row["date"]),
-                         ("Acme", "companies", "ats", "Software Engineer", "2026-10-20"))
+                         ("Acme", "companies", "ats", "software-engineer", "2026-10-20"))
         self.assertEqual(out["boards"]["unsupported"], [{"row_id": "EU-001", "ats": "eightfold"}])
         self.assertNotIn("late", json.dumps(fake.calls))
 
@@ -108,7 +110,7 @@ class CollectTest(unittest.TestCase):
 
     def test_workday_pages_per_position_and_builds_posting_urls(self):
         def page(body):
-            if body["searchText"] != "Software Engineer":
+            if body["searchText"] != "software engineer":
                 return {"total": 0, "jobPostings": []}
             start = body["offset"]
             jobs = [{"title": "Software Engineer {}".format(i), "externalPath": "/job/Remote/SE_{}".format(i),
@@ -119,7 +121,7 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(len(jobs), 25)
         self.assertEqual(jobs[0]["url"], "https://brit.wd3.myworkdayjobs.com/britcareers/job/Remote/SE_0")
         self.assertEqual(jobs[0]["date"], "—")
-        self.assertEqual([c[1]["offset"] for c in fake.calls if c[1]["searchText"] == "Software Engineer"], [0, 20])
+        self.assertEqual([c[1]["offset"] for c in fake.calls if c[1]["searchText"] == "software engineer"], [0, 20])
 
 
 class CoverageRegressionTest(unittest.TestCase):
@@ -161,7 +163,7 @@ class CoverageRegressionTest(unittest.TestCase):
         def page(body):
             start = body["offset"]
             jobs = [{"title": "Software Engineer {}".format(i), "externalPath": "/job/SE_{}".format(i)}
-                    for i in range(start, min(start + 20, 50))] if body["searchText"] == "Software Engineer" else []
+                    for i in range(start, min(start + 20, 50))] if body["searchText"] == "software engineer" else []
             return {"total": 50 if start == 0 else 0, "jobPostings": jobs}
         fake = Fake({"https://brit.wd3.myworkdayjobs.com/wday/cxs/brit/britcareers/jobs": page})
         self.assertEqual(len(board_jobs("workday", "brit/wd3/britcareers", POSITIONS, fake)), 50)
@@ -184,13 +186,13 @@ class CoverageRegressionTest(unittest.TestCase):
         self.assertEqual(first["queued"], 1)
         _, uk = collect(self.payload(regions=["UK"]), fake, "2026-10-21T00:00:00+00:00")
         self.assertEqual(uk["candidates"], [])
-        _, other = collect(self.payload(regions=["US"], positions=["Data Scientist"]), fake,
+        _, other = collect(self.payload(regions=["US"], positions=["data-scientist"]), fake,
                            "2026-10-22T00:00:00+00:00")
         self.assertEqual(other["candidates"], [])
-        _, back = collect(self.payload(regions=["US"], positions=["Senior Software Engineer"]), fake,
+        _, back = collect(self.payload(regions=["US"], positions=["software-engineer"]), fake,
                           "2026-10-23T00:00:00+00:00")
         self.assertEqual([(c["title"], c["matched_query"]) for c in back["candidates"]],
-                         [("Senior Software Engineer", "Senior Software Engineer")])
+                         [("Senior Software Engineer", "software-engineer")])
         self.assertNotIn("row_id", back["candidates"][0])
 
     def test_held_queue_is_not_counted_as_queued(self):
@@ -206,7 +208,7 @@ class CoverageRegressionTest(unittest.TestCase):
         fake = Fake({"https://boards-api.greenhouse.io/v1/boards/acme/jobs": gh("Software Engineer")})
         _, first = collect(self.payload(), fake, "2026-10-20T00:00:00+00:00")
         self.assertEqual(len(first["candidates"]), 1)
-        collect(self.payload(positions=["Data Scientist"]), fake, "2026-10-21T00:00:00+00:00")
+        collect(self.payload(positions=["data-scientist"]), fake, "2026-10-21T00:00:00+00:00")
         _, back = collect(self.payload(), fake, "2026-10-22T00:00:00+00:00")
         self.assertEqual(back["candidates"], [])
 

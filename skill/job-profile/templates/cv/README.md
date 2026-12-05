@@ -23,5 +23,5 @@ never authors a new base. `cvs.yaml` still names only the PDF.
 To let it print the posting's title as a headline, end the name line with a
 `% headline` comment and put your title after the name on that line, for
 example `\textHuge{Ada Lovelace} \hspace{6pt} {\Large Senior Software
-Engineer} % headline`. Only a title from `job_search.yaml` `positions`
-replaces it; without the comment the line never changes.
+Engineer} % headline`. Only a posting title whose role matches a `job_search.yaml` `positions`
+slug replaces it, in the posting's own spelling; without the comment the line never changes.

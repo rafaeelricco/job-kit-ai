@@ -44,7 +44,7 @@ def company(host="acme.example", market="uk", careers="https://jobs.ashbyhq.com/
 def make_profile(root, sources=None, companies=None):
     root = Path(root)
     (root / "data").mkdir(parents=True)
-    (root / "data/job_search.yaml").write_text("positions: [Software Engineer]\nexclude_companies: []\n", encoding="utf-8")
+    (root / "data/job_search.yaml").write_text("positions: [software-engineer]\nexclude_companies: []\n", encoding="utf-8")
     (root / "data/basics.yaml").write_text("country: Brazil\n", encoding="utf-8")
     sources = sources or [("uk", SOURCE, 5)]
     markets, observations = {}, {}
@@ -186,7 +186,7 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(set(load_profile(self.root)["discovery"]["companies"]), {"first.example", "second.example"})
 
     def test_excluded_company_does_not_add_a_board(self):
-        (self.root / "data/job_search.yaml").write_text("positions: [Software Engineer]\nexclude_companies: [Acme]\n", encoding="utf-8")
+        (self.root / "data/job_search.yaml").write_text("positions: [software-engineer]\nexclude_companies: [Acme]\n", encoding="utf-8")
         deck.publish_result(self.root, item_result())
         document = load_profile(self.root)
         self.assertFalse(document["packs"][1].get("boards"))

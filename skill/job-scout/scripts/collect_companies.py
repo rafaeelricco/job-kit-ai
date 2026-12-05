@@ -2,7 +2,7 @@
 """Collect job candidates from a company CSV through vendor JSON APIs.
 
 stdin: {"csv": abs path, "state": abs path, "pack": id, "regions": [..],
-        "tiers": [..], "positions": [..], "limit": int}
+        "tiers": [..], "positions": [role slugs], "seniority": [..] (optional), "limit": int}
 stdout: {"candidates": [..], "boards": {"fetched", "failed", "unsupported",
          "no_ats", "remaining"}, "queued": int}, or {"collect_error": "..."} with exit 1.
 
@@ -16,8 +16,10 @@ are emitted before any new fetch; other queued candidates stay in state. Boards
 are fetched never-checked first, then oldest checked_at, then row_id, each at
 most once per call, until the queue reaches `limit` or no board is left. A
 fetch error, HTTP 429/5xx, or a missing response path marks the board
-`failed`, never zero jobs. Title match is the first positions[] entry found
-as whole words, case-insensitive, punctuation ignored.
+`failed`, never zero jobs. Title match is the first positions[] slug whose
+words, glued, appear in the title (job-store/scripts/roles.py role_match); a
+title level word outside `seniority` drops it. Workday searches each slug as a
+phrase (hyphens → spaces).
 """
 import csv
 import http.client
@@ -32,6 +34,9 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-store", "scripts"))
+from roles import constraints_error, level_allowed, phrase, role_match  # noqa: E402
 
 UNKNOWN = "—"
 COLLECTORS = ("workday", "greenhouse", "ashby", "lever")
@@ -56,20 +61,10 @@ class FetchError(Exception):
     pass
 
 
-def words(text: str) -> list:
-    return re.findall(r"\w+", text.lower())
-
-
-def title_match(title: str, positions: list) -> Optional[str]:
-    have = words(title)
-    for position in positions:
-        want = words(position)
-        if not want:
-            continue
-        for start in range(len(have) - len(want) + 1):
-            if have[start:start + len(want)] == want:
-                return position
-    return None
+def title_match(title: str, positions: list, seniority: list) -> Optional[str]:
+    """First role slug in the title, or None; also None when the title's level is excluded."""
+    matched = role_match(title, positions)
+    return matched if matched and level_allowed(title, seniority) else None
 
 
 def day_of(value: Any) -> str:
@@ -120,7 +115,7 @@ def workday_jobs(tenant: str, positions: list, fetch: Fetch) -> list:
         offset, total = 0, None
         while True:
             reply = fetch(api, {"limit": WORKDAY_PAGE, "offset": offset,
-                                "searchText": position, "appliedFacets": {}})
+                                "searchText": phrase(position), "appliedFacets": {}})
             # Workday may send `total` only on the first page; later pages say 0.
             if total is None:
                 total = expect(reply, "total", int)
@@ -174,10 +169,15 @@ def bad_payload(payload: Any) -> Optional[str]:
     pack = payload.get("pack")
     if not isinstance(pack, str) or not pack:
         return "pack must be a non-empty string"
-    for key in ("regions", "tiers", "positions"):
+    for key in ("regions", "tiers"):
         value = payload.get(key)
         if not isinstance(value, list) or not value or not all(isinstance(v, str) for v in value):
             return "{} must be a non-empty list of strings".format(key)
+    if not payload.get("positions"):
+        return "positions must be a non-empty list of role slugs"
+    error = constraints_error(payload["positions"], payload.get("seniority", []))
+    if error:
+        return error
     limit = payload.get("limit")
     if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
         return "limit must be a positive integer"
@@ -260,7 +260,7 @@ def collect(payload: Any, fetch: Fetch, now: str) -> Tuple[int, Dict[str, Any]]:
     for c in state["queue"]:
         if not isinstance(c, dict) or not isinstance(c.get("url"), str):
             continue
-        query = title_match(c["title"], payload["positions"]) if isinstance(c.get("title"), str) else None
+        query = title_match(c["title"], payload["positions"], payload.get("seniority", [])) if isinstance(c.get("title"), str) else None
         # An entry queued before row_id was recorded is checked by title only.
         row_id = c.get("row_id")
         if (row_id is None or row_id in ids) and query is not None:
@@ -291,7 +291,7 @@ def collect(payload: Any, fetch: Fetch, now: str) -> Tuple[int, Dict[str, Any]]:
         sent = set(sent) if isinstance(sent, list) else set()
         matched = []
         for item in found:
-            query = title_match(item["title"], payload["positions"])
+            query = title_match(item["title"], payload["positions"], payload.get("seniority", []))
             if query is None:
                 continue
             matched.append(item["url"])

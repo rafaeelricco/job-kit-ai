@@ -6,7 +6,7 @@ import unittest
 from collect import collect
 
 NOW = "2026-10-22T12:00:00Z"
-POSITIONS = ["Senior Software Engineer"]
+POSITIONS = ["software-engineer"]
 
 GREENHOUSE = {
     "kind": "board",

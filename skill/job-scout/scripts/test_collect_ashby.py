@@ -9,7 +9,7 @@ from collect import collect
 
 
 NOW = "2026-10-22T12:00:00Z"
-POSITIONS = ["Senior Software Engineer", "Backend Engineer"]
+POSITIONS = ["software-engineer", "backend-engineer"]
 ROUTE = {
     "kind": "board",
     "ats": "ashby",
@@ -124,8 +124,8 @@ class AshbyCollectTests(unittest.TestCase):
             "https://jobs.ashbyhq.com/acme/listed",
             "https://jobs.ashbyhq.com/acme/without-metadata",
         ])
-        self.assertEqual(out["candidates"][0]["matched_query"], "Senior Software Engineer")
-        self.assertEqual(out["candidates"][1]["matched_query"], "Backend Engineer")
+        self.assertEqual(out["candidates"][0]["matched_query"], "software-engineer")
+        self.assertEqual(out["candidates"][1]["matched_query"], "backend-engineer")
         self.assertEqual(out["candidates"][1]["date"], "")
         self.assertEqual(out["candidates"][1]["location"], "")
         self.assertEqual((out["slugs"][0]["items"], out["slugs"][0]["kept"]), (5, 2))
