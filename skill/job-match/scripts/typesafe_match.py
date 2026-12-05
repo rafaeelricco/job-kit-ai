@@ -10,9 +10,9 @@ question and the points its options carry live in ``QUESTIONS``.
 
 A choice Jev is less than ``FLOOR`` sure of scores as the contract's ``—``
 rather than as its points: an answer we do not believe is evidence we do not
-have. Collapsing the cell lowers the row's ``confidence`` in ``score.py``,
-and the cells it collapsed are named on the row's ``match_uncertain``, which
-is what tells a caller to re-check the row.
+have. A collapsed core cell (seniority) can push the row's level in
+``score.py`` to ``insufficient_info``, and the cells it collapsed are named on
+the row's ``match_uncertain``, which forces a review of the row.
 """
 
 import http.client
@@ -40,10 +40,9 @@ from models import (
     JobProfile,
     MatchResult,
     ScoreBreakdown,
-    held_terms,
     stack_score,
 )
-from score import WEIGHTS
+from score import CEILINGS
 
 
 ENDPOINT = "https://api.typesafe.ai/v1/systemone"
@@ -99,7 +98,7 @@ class Question:
         names = [option.name for option in self.options]
         if len(names) < 2 or len(set(names)) != len(names):
             raise ValueError(f"{self.cell}: needs two or more distinct options")
-        weight = WEIGHTS[self.cell]
+        weight = CEILINGS[self.cell]
         if any(
             option.points is not None and not 0 <= option.points <= weight
             for option in self.options
@@ -134,13 +133,14 @@ SENIORITY = Question(
         ),
         Option(
             "further",
-            "job.seniority is on the ladder, and no candidate position is within one"
-            " step of it, including positions that print no ladder token.",
+            "job.seniority is on the ladder, a candidate position prints a ladder"
+            " token, and none is within one step of it.",
             0,
         ),
         Option(
             "unknown",
-            "job.seniority is null, or it is off the ladder.",
+            "job.seniority is null or off the ladder, or no candidate position"
+            " prints a ladder token.",
             None,
         ),
     ),
@@ -423,7 +423,12 @@ class Payload:
         return cls(
             candidate_source=candidate_source,
             candidate=CandidateProfile.from_json(candidate_source),
-            jobs=tuple((job, JobProfile.from_json(job)) for job in job_sources),
+            # `quotes` never leaves the machine and nothing here reads it, so a
+            # malformed value cannot fail the batch.
+            jobs=tuple(
+                (job, JobProfile.from_json({k: v for k, v in job.items() if k != "quotes"}))
+                for job in job_sources
+            ),
         )
 
 
@@ -506,7 +511,6 @@ def parse_choices(body: object) -> Union[Choices, Failure]:
 def to_match(
     candidate: CandidateProfile, job: JobProfile, choices: Choices
 ) -> MatchResult:
-    held = held_terms(candidate, job)
     stack = stack_score(candidate, job)
     source: Dict[str, object] = {"url": job.url}
     collapsed = [
@@ -526,9 +530,7 @@ def to_match(
             language=choices.language.points,
             preferences=choices.preferences.points,
         ),
-        strengths=held,
-        gaps=tuple(term for term in job.required_skills if term not in held),
-        blockers=(),
+        risks=(),
     )
 
 
@@ -571,9 +573,13 @@ def http_post(key: str) -> Post:
     return post
 
 
+def write_json(value: object, indent: Optional[int] = None) -> None:
+    """UTF-8 on every platform: Windows pipes default to the ANSI code page."""
+    sys.stdout.buffer.write((json.dumps(value, indent=indent, ensure_ascii=False) + "\n").encode("utf-8"))
+
+
 def fail(reason: str) -> int:
-    json.dump({"match_error": reason}, sys.stdout)
-    sys.stdout.write("\n")
+    write_json({"match_error": reason})
     return 1
 
 
@@ -581,14 +587,13 @@ def main() -> int:
     # Payload first: a malformed payload is malformed whether or not a key
     # exists, so reporting it does not depend on the environment.
     try:
-        payload = Payload.from_json(json.load(sys.stdin))
+        payload = Payload.from_json(json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as error:
         return fail(str(error))
     key = os.environ.get("TYPESAFE_API_KEY", "").strip()
     if not key:
         return fail("TYPESAFE_API_KEY is not set")
-    json.dump(match_all(payload, http_post(key)), sys.stdout, indent=2, ensure_ascii=False)
-    sys.stdout.write("\n")
+    write_json(match_all(payload, http_post(key)), indent=2)
     return 0
 
 

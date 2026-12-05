@@ -14,18 +14,24 @@ MARKER = "<!-- scout never writes below this line -->"
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "slice_store.py")
 
 
+POSTING = (
+    "Build the platform our customers run on.\n\n"
+    "### Requirements\n\n"
+    "- 5+ years with TypeScript and React.\n"
+    "- Remote, anywhere in Portugal."
+)
+
+
 def dossier(
     name: str,
     status: str = "new",
     log: Optional[List[str]] = None,
-    facts: Optional[Dict[str, str]] = None,
-    role: bool = True,
-    score: str = "8",
+    gates: Optional[Dict[str, str]] = None,
+    body: Optional[str] = POSTING,
 ) -> str:
-    rows = {"status": "live", "location": "Portugal", "work_model": "Remote", "salary": "—"}
-    rows.update(facts or {})
-    table = "\n".join("| {0} | {1} |".format(k, v) for k, v in rows.items())
-    body = (
+    """A current dossier: frontmatter gates plus `## Posting`; ``body=None`` is a stub."""
+    front = "".join("{0}: {1}\n".format(k, v) for k, v in (gates or {}).items())
+    text = (
         "---\n"
         'company: "{n}"\n'
         'title: "Engineer {n}"\n'
@@ -33,23 +39,46 @@ def dossier(
         "status: {s}\n"
         "first_seen: 2026-09-01\n"
         "last_seen: 2026-09-01\n"
-        "score: {sc}\n"
-        "bucket: direct\n"
         "channel: ats\n"
+        "source: x\n"
+        "{f}"
+        "{inc}"
         "---\n\n"
         "# {n} — Engineer\n\n"
-        "## Verdict\n\nscore **{sc}** · direct · live\n\n"
-        "## Posting facts\n\n| key | value |\n| --- | --- |\n{t}\n\n"
-    ).format(n=name, s=status, sc=score, t=table)
-    if role:
-        body += (
-            "## The role\n\n**Snapshot** — Build things.\n\n"
-            "**What you'd do**\n\n- Ship code\n- Review PRs\n\n"
-            "**Must have**\n\n- TypeScript\n\n"
-        )
-    body += "## Provenance\n\nsource x · channel ats\n\n" + MARKER + "\n\n"
-    body += "\n".join(log or ["- 2026-09-01 · found by scout — job-scout"]) + "\n"
-    return body
+    ).format(n=name, s=status, f=front, inc="incomplete: true\n" if body is None else "")
+    if body is not None:
+        text += "## Posting\n\n" + body + "\n\n"
+    text += MARKER + "\n\n"
+    text += "\n".join(log or ["- 2026-09-01 · found by scout — job-scout"]) + "\n"
+    return text
+
+
+LEGACY = """---
+company: "L"
+title: "Engineer L"
+url: "https://example.com/jobs/L"
+status: new
+first_seen: 2026-09-01
+last_seen: 2026-09-01
+score: 8
+bucket: direct
+channel: ats
+---
+
+# L — Engineer
+
+## Verdict
+
+score **8** · direct · live
+
+## The role
+
+**Snapshot** — Build things.
+
+{marker}
+
+- 2026-09-01 · found by scout — job-scout
+""".format(marker=MARKER)
 
 
 class SliceStore(unittest.TestCase):
@@ -152,61 +181,87 @@ class SliceStore(unittest.TestCase):
         result = self.run_slice(select="new", exclude=["new"])
         self.assertEqual(self.files(result), [])
 
-    def test_snapshot_projections_parse_once_and_omit_compensation(self) -> None:
-        self.write(
-            "a.md",
-            dossier("A", facts={"salary": "$120,000", "equity": "RSUs", "pay_usd_year": "120000"}),
-        )
-        with (
-            patch("slice_store.read_dossier", wraps=slice_store.read_dossier) as read_dossier,
-            patch("slice_store.posting_facts", wraps=slice_store.posting_facts) as posting_facts,
-        ):
+    def test_excerpt_carries_full_posting(self) -> None:
+        self.write("a.md", dossier("A"))
+        with patch("slice_store.read_dossier", wraps=slice_store.read_dossier) as read_dossier:
             result = self.run_slice(select="new")
 
         read_dossier.assert_called_once()
-        posting_facts.assert_called_once()
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["gaps"], [])
-        self.assertEqual(
-            result["filter"],
-            [{
-                "file": "a.md",
-                "company": "A",
-                "title": "Engineer A",
-                "location": "Portugal",
-                "work_model": "Remote",
-                "work_auth": "—",
-                "hiring_route": "—",
-                "eligibility": "unknown",
-                "eligibility_evidence": "—",
-            }],
-        )
+        self.assertEqual((result["count"], result["gaps"]), (1, []))
         one = result["excerpts"][0]  # type: ignore
-        self.assertEqual(one["file"], "a.md")
-        self.assertEqual(one["url"], "https://example.com/jobs/A")
-        self.assertEqual(one["score"], 8)
-        self.assertEqual(one["status"], "new")
-        self.assertEqual(one["facts"]["location"], "Portugal")
-        self.assertNotIn("salary", one["facts"])
-        self.assertNotIn("equity", one["facts"])
-        self.assertNotIn("pay_usd_year", one["facts"])
-        self.assertNotIn("salary", one["job"])
-        self.assertNotIn("pay_usd_year", one["job"])
+        self.assertEqual(one["posting"], POSTING)
+        self.assertFalse(one["incomplete"])
         self.assertEqual(
-            one["job"],
+            (one["file"], one["url"], one["status"]),
+            ("a.md", "https://example.com/jobs/A", "new"),
+        )
+        self.assertNotIn("score", one)
+        self.assertNotIn("facts", one)
+        self.assertNotIn("role", one)
+
+    def test_excerpt_carries_first_seen(self) -> None:
+        self.write("a.md", dossier("A"))
+        one = self.run_slice(select="new")["excerpts"][0]  # type: ignore
+        self.assertEqual(one["first_seen"], "2026-09-01")
+
+    def test_dossier_without_first_seen_is_a_gap(self) -> None:
+        self.write("a.md", dossier("A").replace("first_seen: 2026-09-01\n", ""))
+        result = self.run_slice(select="new")
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["gaps"][0]["reason"], "missing first_seen")  # type: ignore
+
+    def test_posting_stops_at_marker(self) -> None:
+        log = ["- 2026-09-01 · found by scout — job-scout", "- 2026-09-02 · applied via ats — job-apply"]
+        self.write("a.md", dossier("A", log=log))
+        posting = self.run_slice(select="all")["excerpts"][0]["posting"]  # type: ignore
+        self.assertNotIn("applied via", posting)
+        self.assertNotIn(MARKER, posting)
+
+    def test_legacy_dossier_is_incomplete_text(self) -> None:
+        self.write("l.md", LEGACY)
+        one = self.run_slice(select="new")["excerpts"][0]  # type: ignore
+        self.assertTrue(one["incomplete"])
+        self.assertIn("**Snapshot** — Build things.", one["posting"])
+        self.assertTrue(one["posting"].startswith("## Verdict"))
+
+    def test_stub_is_incomplete(self) -> None:
+        self.write("s.md", dossier("S", body=None))
+        one = self.run_slice(select="new")["excerpts"][0]  # type: ignore
+        self.assertEqual((one["posting"], one["incomplete"]), (None, True))
+
+    def test_filter_reads_frontmatter_gates(self) -> None:
+        self.write("a.md", dossier("A"))
+        gates = {"eligibility": "confirmed", "eligibility_evidence": '"Remote, anywhere in the UK"'}
+        self.write("p.md", dossier("P", gates=gates))
+        rows = self.run_slice(select="new")["filter"]  # type: ignore
+        self.assertEqual(
+            rows,
+            [
+                {"file": "a.md", "company": "A", "title": "Engineer A",
+                 "eligibility": "unknown", "eligibility_evidence": "—"},
+                {"file": "p.md", "company": "P", "title": "Engineer P",
+                 "eligibility": "confirmed", "eligibility_evidence": "Remote, anywhere in the UK"},
+            ],
+        )
+
+    def test_job_profile_leaves_facts_to_worker(self) -> None:
+        self.write("r.md", dossier("R", gates={"eligibility": "confirmed", "salary": '"$120,000"'}))
+        job = self.run_slice(select="new")["excerpts"][0]["job"]  # type: ignore
+        self.assertEqual(
+            job,
             {
-                "url": "https://example.com/jobs/A",
-                "company": "A",
-                "title": "Engineer A",
-                "scout_score": 8,
+                "url": "https://example.com/jobs/R",
+                "company": "R",
+                "title": "Engineer R",
+                "scout_score": None,
+                "eligibility": "confirmed",
+                "eligibility_evidence": None,
                 "seniority": None,
-                "work_model": "Remote",
-                "location": "Portugal",
+                "work_model": None,
+                "location": None,
                 "years_experience": None,
                 "work_auth": None,
                 "hiring_route": None,
-                "eligibility": None,
-                "eligibility_evidence": None,
                 "required_skills": [],
                 "preferred_skills": [],
                 "languages_required": [],
@@ -214,56 +269,6 @@ class SliceStore(unittest.TestCase):
                 "domain": None,
             },
         )
-        self.assertEqual(
-            one["role"],
-            {"snapshot": "Build things.", "do": ["Ship code", "Review PRs"], "must": ["TypeScript"]},
-        )
-
-    def test_filter_fields_and_unescape(self) -> None:
-        self.write(
-            "p.md",
-            dossier(
-                "P",
-                facts={
-                    "work_auth": "EU \\| UK",
-                    "eligibility": "confirmed",
-                    "eligibility_evidence": "Remote, anywhere in the UK",
-                },
-            ),
-        )
-        row = self.run_slice(select="new")["filter"][0]  # type: ignore
-        self.assertEqual(row["work_auth"], "EU | UK")
-        self.assertEqual(row["eligibility"], "confirmed")
-        self.assertEqual(row["eligibility_evidence"], "Remote, anywhere in the UK")
-        self.assertNotIn("salary", row)
-        self.assertNotIn("pay_usd_year", row)
-        self.assertEqual(row["hiring_route"], "—")
-        self.assertEqual(row["company"], "P")
-
-    def test_missing_role_sections(self) -> None:
-        self.write("q.md", dossier("Q", role=False, score="—"))
-        result = self.run_slice(select="new")
-        item = result["excerpts"][0]  # type: ignore
-        self.assertEqual(item["role"], {"snapshot": None, "do": [], "must": []})
-        self.assertIsNone(item["score"])
-        self.assertIsNone(item["job"]["scout_score"])
-
-    def test_job_splits_required_skills(self) -> None:
-        facts = {"required_skills": "TypeScript, Python ,, Go", "eligibility": "confirmed"}
-        self.write("r.md", dossier("R", facts=facts))
-        result = self.run_slice(select="new")
-        job = result["excerpts"][0]["job"]  # type: ignore
-        self.assertEqual(job["required_skills"], ["TypeScript", "Python", "Go"])
-        self.assertEqual(job["eligibility"], "confirmed")
-
-    def test_partial_role(self) -> None:
-        text = dossier("R", role=False).replace(
-            "## Provenance", "## The role\n\n**Must have**\n\n- Go\n\n## Provenance"
-        )
-        self.write("r.md", text)
-        result = self.run_slice(select="new")
-        item = result["excerpts"][0]  # type: ignore
-        self.assertEqual(item["role"], {"snapshot": None, "do": [], "must": ["Go"]})
 
     def test_unparseable_goes_to_gaps(self) -> None:
         self.write("a-new.md", dossier("A"))

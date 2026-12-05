@@ -28,7 +28,10 @@
         "required_skills": [
           "React"
         ],
-        "preferred_skills": []
+        "preferred_skills": [],
+        "quotes": {
+          "React": "Strong React experience required."
+        }
       },
       {
         "url": "https://example.com/jobs/dup",
@@ -38,7 +41,10 @@
         "required_skills": [
           "React"
         ],
-        "preferred_skills": []
+        "preferred_skills": [],
+        "quotes": {
+          "React": "Strong React experience required."
+        }
       },
       {
         "url": "https://example.com/jobs/unique",
@@ -48,7 +54,10 @@
         "required_skills": [
           "React"
         ],
-        "preferred_skills": []
+        "preferred_skills": [],
+        "quotes": {
+          "React": "Strong React experience required."
+        }
       }
     ],
     "matches": [
@@ -65,11 +74,7 @@
           "language": 5,
           "preferences": 5
         },
-        "strengths": [
-          "React in production"
-        ],
-        "gaps": [],
-        "blockers": []
+        "risks": []
       },
       {
         "url": "https://example.com/jobs/unique",
@@ -84,13 +89,12 @@
           "language": 5,
           "preferences": 5
         },
-        "strengths": [
-          "React in production"
-        ],
-        "gaps": [],
-        "blockers": []
+        "risks": []
       }
-    ]
+    ],
+    "postings": {
+      "https://example.com/jobs/unique": "Frontend Engineer.\nStrong React experience required. 3+ years building web apps."
+    }
   },
   "exit": 0,
   "stdout": [
@@ -107,11 +111,7 @@
         "language": 5,
         "preferences": 5
       },
-      "strengths": [
-        "React in production"
-      ],
-      "gaps": [],
-      "blockers": [],
+      "risks": [],
       "score_error": "duplicate JobProfile url"
     },
     {
@@ -129,14 +129,20 @@
         "experience": 20,
         "role_type": 15
       },
-      "strengths": [
-        "React in production"
-      ],
-      "gaps": [],
-      "blockers": [],
-      "match_score": 100,
-      "confidence": 1.0,
-      "decision": "excellent_match"
+      "risks": [],
+      "level": "perfect_fit",
+      "reasons": {
+        "held": [
+          {
+            "term": "React",
+            "quote": "Strong React experience required.",
+            "profile": "React"
+          }
+        ],
+        "missing": [],
+        "factors": [],
+        "risks": []
+      }
     }
   ]
 }
