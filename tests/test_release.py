@@ -359,7 +359,7 @@ class ReleaseArchiveTests(unittest.TestCase):
 
             profile = unrelated / "company-profile"
             (profile / "data").mkdir(parents=True)
-            (profile / "data/job_search.yaml").write_text("positions: [Software Engineer]\n", encoding="utf-8")
+            (profile / "data/job_search.yaml").write_text("positions: [software-engineer]\n", encoding="utf-8")
             deck = profile / "data/search_packs.yaml"
             deck.write_text("packs: []\ndiscovery:\n  markets:\n    uk:\n      enabled: true\n"
                             "      scope: Companies headquartered in the United Kingdom\n"

@@ -31,7 +31,7 @@ Target role and market, first match wins:
 
 1. the supplied posting or dossier;
 2. explicit target context supplied by the user;
-3. the profile: `data/job_search.yaml` `positions[0]` and
+3. the profile: `data/job_search.yaml` `positions[0]` (as `roles.py` `display`), `seniority`, and
    `location.search_in`;
 4. the CV's own headline and location.
 

@@ -108,6 +108,9 @@ class RoleTypeTests(unittest.TestCase):
         cases = (
             ("Senior Full-Stack Engineer (Remote)", ["full stack engineer"], 15),
             ("Engineering Lead", ["Engineer"], 0),
+            ("Senior Full-Stack Engineer", ["fullstack-engineer"], 15),
+            ("Senior Front End Engineer", ["frontend-engineer"], 15),
+            ("Software Engineering Manager", ["software-engineer"], 0),
             ("Engineer", [], None),
         )
         for title, roles, expected in cases:

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from collect import collect
 
 NOW = "2026-10-22T12:00:00Z"
-POSITIONS = ["Senior Software Engineer", "Backend Engineer"]
+POSITIONS = ["software-engineer", "backend-engineer"]
 GREENHOUSE = {
     "kind": "board", "ats": "greenhouse",
     "url": "https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true",
@@ -162,7 +162,7 @@ class BoardApiTests(unittest.TestCase):
         self.assertEqual(tuple(candidate), CANDIDATE_KEYS)
         self.assertEqual(
             (candidate["company"], candidate["url"], candidate["location"], candidate["date"], candidate["matched_query"]),
-            ("01Health", "https://jobs.lever.co/32Co/a", "Remote", "2026-10-21T12:00:00Z", "Backend Engineer"))
+            ("01Health", "https://jobs.lever.co/32Co/a", "Remote", "2026-10-21T12:00:00Z", "backend-engineer"))
         self.assertEqual(candidate["api_evidence"]["job"]["descriptionPlain"], "Build APIs")
 
     def test_roots_on_another_host_or_instance_fail_only_their_board_without_a_get(self):

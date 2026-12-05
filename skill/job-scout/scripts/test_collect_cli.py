@@ -58,7 +58,7 @@ class CollectCliTests(unittest.TestCase):
     def run_collect(self, origin, **sources):
         payload = {"route": {"ats": "greenhouse", "url": origin + "/jobs/{slug}",
                              "items": "jobs", "posting_url": "absolute_url", "title": "title"},
-                   "positions": ["Senior Software Engineer"], "date_posted": "all_time",
+                   "positions": ["software-engineer"], "date_posted": "all_time",
                    "now": "2026-10-22T12:00:00Z"}
         payload.update(sources)
         proc = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(payload).encode("utf-8"),

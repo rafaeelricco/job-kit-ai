@@ -3,7 +3,7 @@
 One pack at a time; never two on the same host.
 
 A pack without `formulations` runs `["[role]"]`. Interpolate `[role]` from
-positions (file order), `[industry]` from the card. Drop an empty leftover
+positions (file order) as search phrases (slug hyphens → spaces: `fullstack-engineer` → `fullstack engineer`), `[industry]` from the card. Drop an empty leftover
 token. Build every formulation × position before opening a surface.
 
 Constraints `date_posted` is one window (`24_hours`, `week`, `month`; a legacy
@@ -89,7 +89,7 @@ route failure.
 
 If the pack has no enabled board and no `slug_lists` entry, report `defect: no_boards` and make no request.
 Otherwise invoke `./scripts/collect.py` once with exactly these inputs:
-`{"route": <pack.route>, "boards": <pack.boards>, "lists": <slug_lists>, "positions": <Constraints.positions>, "date_posted": <Constraints.date_posted>, "now": <current UTC timestamp>}`.
+`{"route": <pack.route>, "boards": <pack.boards>, "lists": <slug_lists>, "positions": <Constraints.positions>, "seniority": <Constraints.seniority>, "date_posted": <Constraints.date_posted>, "now": <current UTC timestamp>}`.
 `boards` is `[]` when the pack has none, and `lists` is `[]` when the route has
 no `slug_lists`. Do not send `slugs`, read the store for tenant seeds, or run
 a search engine. The collector GETs the route's API once per board,
@@ -108,7 +108,7 @@ fail the response.
 A transport, HTTP, or response-schema failure permits browser fallback only on
 that same board root. Inspect its complete public listing,
 following pagination until exhausted or a page adds no new posting URL; apply
-the same whole-word `positions[]` title rule, listed check, and `date_posted`
+the same `positions[]` title and `seniority` rule, listed check, and `date_posted`
 window. Preserve the board's company, pack source, ATS channel, and matched
 title position on each fallback candidate. Set the run-local
 `board_api_branch: true` flag on every candidate from this selected profile
@@ -127,8 +127,8 @@ runs and never mark a posting closed; a valid empty API response is a zero.
 Each API candidate carries run-local `api_evidence` with exactly
 `{"request_url": <actual API GET URL>, "board_url": <configured board root>, "job": <unmodified raw job object>}`.
 Keep it through merge and extraction, outside the persisted dossier schema.
-Set `source` to the pack id, `channel` to `ats`, and `matched_query` to the
-first whole-word `positions[]` title match. Apply `date_posted` to the route's
+Set `source` to the pack id, `channel` to `ats`, and `matched_query` to
+the first `positions[]` slug that `job-store/scripts/roles.py` `role_match` finds in the `title` (consecutive title words, glued, equal the slug without hyphens), dropping a title whose level word falls outside `seniority` (`level_allowed`). Apply `date_posted` to the route's
 `date` field: Ashby `publishedAt` (the last publication), Greenhouse
 `first_published`, Lever `createdAt`. Do not substitute another timestamp such
 as Greenhouse `updated_at`. A Greenhouse `absolute_url` may be the employer's
@@ -162,7 +162,7 @@ explicit boards; it does not stop the pack or mark route GETs unsubmitted.
   (2) every readable store dossier whose url host is this ATS family;
   (3) every row of each `slug_lists` entry. Run `./scripts/collect.py`
   (launcher per `job-match/references/flows/flow-match.md` **score**) once with
-  `{"route", "slugs": <explicit seeds, (1), and (2)>, "lists": <slug_lists>, "positions", "date_posted", "now"}`;
+  `{"route", "slugs": <explicit seeds, (1), and (2)>, "lists": <slug_lists>, "positions", "seniority", "date_posted", "now"}`;
   it reads every list (a JSON array of strings is slugs; a CSV with a `url` column
   takes that URL's slug only when its host is this ATS family, else skips the
   row; a CSV with no `url` column uses its `slug` column) and GETs every slug.
@@ -178,8 +178,7 @@ explicit boards; it does not stop the pack or mark route GETs unsubmitted.
   not candidates; candidates come only from a successful route GET.
   Company = the explicit board's `name` (matched by the candidate's `slug`), else the `site:` card company, else the store company, else
   the collector's `company` (list row `name`, else the slug). Per candidate: `url` normalized;
-  `matched_query` = the first `positions[]` entry the `title` contains as whole
-  words, case-insensitive, punctuation ignored (the collector drops items with none,
+  `matched_query` = the first `positions[]` slug that `job-store/scripts/roles.py` `role_match` finds in the `title` (consecutive title words, glued, equal the slug without hyphens), dropping a title whose level word falls outside `seniority` (`level_allowed`) (the collector drops items with none,
   items whose `listed` resolves to `false`, and dated items outside `date_posted`);
   `channel` = `ats`. A slug the collector reports `failed` is a zero-keep run;
   every slug failing → `defect: route_failed`.
@@ -201,8 +200,8 @@ a bot-wall, captcha, throttle, or contradictory blank records
 `defect: surface_interrupted`, retaining candidates already observed.
 
 Keep only individual posting links; exclude talent networks, generic
-applications, and category links. Use the board route's whole-word
-`positions[]` title matching rule for `matched_query`, the pack's `company`
+applications, and category links. Use the board route's
+`positions[]` and `seniority` title rule for `matched_query`, the pack's `company`
 when present (else the observed employer), its `id` as `source`, and `ats`
 as `channel`. Populate only printed fields; absent fields remain `—`.
 
@@ -214,10 +213,10 @@ Apply the common keep rules below.
 
 A `kind: companies` route runs `./scripts/collect_companies.py`, launcher
 as job-match's score node, with stdin
-`{"csv", "state", "pack", "regions", "tiers", "positions", "limit"}`: `csv`,
+`{"csv", "state", "pack", "regions", "tiers", "positions", "seniority", "limit"}`: `csv`,
 `regions`, and `tiers` from the route, `state` as Profile root
 `scout/runtime/{pack id}.json` (create the directory), `pack` as the pack id,
-`positions` from Constraints, and `limit` 40. A `collect_error` or unreadable
+`positions` and `seniority` from Constraints, and `limit` 40. A `collect_error` or unreadable
 script records `defect: route_failed`. The script is the surface: no browser
 origin, no DOM fallback, no formulations.
 

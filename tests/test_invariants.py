@@ -673,7 +673,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("the pack declares its surfaces; a run never adds one", search)
         self.assertIn("an expanded pack formulation, or a `positions[]` entry on a `kind: board` or `kind: careers` route", schema)
         self.assertIn("outside a declared careers route", search)
-        self.assertIn("use the board route's whole-word `positions[]` title matching rule", search)
+        self.assertIn("use the board route's `positions[]` and `seniority` title rule", search)
         self.assertIn("is not a provenance and the row does not persist", schema)
 
     def test_board_slugs_are_discovered_new_first(self):
@@ -833,7 +833,8 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("stable input order for ties", rank)
         preflight = instruction_text(FLOW_PREFLIGHT)
         self.assertNotIn("plus pay min and target", preflight)
-        self.assertIn("`exclude_hire_from`), `exclude_companies`, `prune_score_max`", preflight)
+        self.assertIn("`exclude_hire_from`), `exclude_companies`, and the job-apply fact keys", preflight)
+        self.assertNotIn("prune_score_max", preflight)
         self.assertIn("ignore the contents of the salary fields", preflight)
         self.assertNotIn("salary_expectations.salary_range_usd", preflight)
         self.assertNotIn("capped at 40", preflight)

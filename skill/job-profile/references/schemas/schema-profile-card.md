@@ -17,14 +17,14 @@ updated_at: "" # ISO date this file was written
 
 ## Derivation — files on disk only
 
-| Field          | Source                                                                                       |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `primary_role` | `job_search.yaml` `positions[0]`, else most recent `experiences.yml` `position`              |
-| `top_skills`   | `skills.yaml` `skills[].items`, categories in file order; never re-ranked by judgement       |
-| `industries`   | `experiences.yml` `industries[]` across roles, file order, deduped; else `[]`                |
-| `languages`    | `languages.yaml` `languages[].name` + `level` verbatim; never invent a cert or numeric scale |
-| `summary`      | 1-3 sentences built only from the fields above                                               |
-| `updated_at`   | ISO date at write time                                                                       |
+| Field          | Source                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| `primary_role` | `display(positions[0])` (`job-store/scripts/roles.py`), else most recent `experiences.yml` `position` |
+| `top_skills`   | `skills.yaml` `skills[].items`, categories in file order; never re-ranked by judgement                |
+| `industries`   | `experiences.yml` `industries[]` across roles, file order, deduped; else `[]`                         |
+| `languages`    | `languages.yaml` `languages[].name` + `level` verbatim; never invent a cert or numeric scale          |
+| `summary`      | 1-3 sentences built only from the fields above                                                        |
+| `updated_at`   | ISO date at write time                                                                                |
 
 `experiences.yml` is a bare list at the document root and each `summary` is a
 list of bullet strings.
