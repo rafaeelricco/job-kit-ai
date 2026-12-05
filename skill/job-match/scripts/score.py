@@ -277,6 +277,12 @@ def reasons(
         )
         if lowered
     )
+    # insufficient_info: name the evidence that is absent (contract "Reasons").
+    if not required:
+        factors += ({"factor": "required_skills", "code": None, "printed": None},)
+    core = (("seniority", job.seniority), ("experience", job.years_experience), ("role_type", job.title))
+    if all(cells[name] is None for name, _ in core):
+        factors += tuple({"factor": name, "code": None, "printed": printed} for name, printed in core)
     return {
         "held": held,
         "missing": missing,

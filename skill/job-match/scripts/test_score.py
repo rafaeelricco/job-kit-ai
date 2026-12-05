@@ -293,6 +293,18 @@ class HardeningTests(unittest.TestCase):
 
 
 class ReasonsTests(unittest.TestCase):
+    def test_insufficient_info_names_the_absent_evidence(self):
+        empty = run(job_value=job(required_skills=[], quotes={}))
+        self.assertEqual(empty["level"], "insufficient_info")
+        self.assertIn({"factor": "required_skills", "code": None, "printed": None}, empty["reasons"]["factors"])
+        candidate = dict(CANDIDATE, roles=[], years_experience=None)
+        blank = run(job_value=job(years_experience=None), match_value=match(seniority=None), candidate=candidate)
+        self.assertEqual(blank["level"], "insufficient_info")
+        self.assertEqual(
+            [(f["factor"], f["code"]) for f in blank["reasons"]["factors"]],
+            [("seniority", None), ("experience", None), ("role_type", None)],
+        )
+
     def test_factors_name_every_non_skill_cause(self):
         cases = (
             (job(years_experience="10+ years"), match(), [("experience", 10, "10+ years")]),

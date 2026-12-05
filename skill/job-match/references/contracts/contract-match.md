@@ -71,7 +71,9 @@ dossier filename.
 (`quote` null when unverified); `factors` `[{factor, code, printed}]`, one per
 Experience 10, Seniority 0 or 8, or Role type 0 cell, with the JobProfile text it
 compared (`years_experience`, `seniority`, `title`); and the kept `risks`
-`[{text, quote}]`. Every level below Strong traces to a `missing`, `factors`, or
+`[{text, quote}]`. Insufficient info adds `factors` with `code` null: a
+`required_skills` entry when that list is empty, and one Seniority, Experience,
+and Role type entry each when all three cells are —. Every level below Strong traces to a `missing`, `factors`, or
 `risks` entry, or an unquoted `held` term. No number is computed or reported for a match.
 
 ## Skill hold
