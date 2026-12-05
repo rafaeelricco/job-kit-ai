@@ -18,6 +18,10 @@ LEVEL_WORDS = {
     "staff": "staff",
     "principal": "principal",
 }  # lead, head, iii, … are off the ladder → unknown
+NOT_LEVEL_BEFORE = {
+    "mid": {"market", "size", "sized", "stage", "cap", "tier"},
+    "associate": {"director", "vp"},
+}  # Mid-Market, Mid-size, Associate Director: the next word makes it a compound, not a level
 ACRONYMS = {"ai", "ml", "qa", "ui", "ux", "ios", "api", "sre", "llm"}
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -51,7 +55,12 @@ def role_match(title: str, slugs: Sequence[str]) -> Optional[str]:
 
 
 def levels(text: str) -> Set[str]:
-    return {LEVEL_WORDS[t] for t in words(text) if t in LEVEL_WORDS}
+    tokens = words(text)
+    return {
+        LEVEL_WORDS[t]
+        for t, after in zip(tokens, tokens[1:] + [""])
+        if t in LEVEL_WORDS and after not in NOT_LEVEL_BEFORE.get(t, ())
+    }
 
 
 def level_allowed(text: str, seniority: Sequence[str]) -> bool:

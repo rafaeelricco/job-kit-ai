@@ -30,12 +30,18 @@ class RolesTest(unittest.TestCase):
         self.assertEqual(levels("Mid-Level Engineer"), {"mid"})
         self.assertEqual(levels("Lead AI Engineer"), set())
         self.assertEqual(levels("Engineer III"), set())
+        self.assertEqual(levels("Mid-Market Account Executive"), set())
+        self.assertEqual(levels("Account Executive, Mid-size"), set())
+        self.assertEqual(levels("Associate Director, Engineering"), set())
+        self.assertEqual(levels("Associate Product Manager"), {"junior"})
+        self.assertEqual(levels("Mid Engineer"), {"mid"})
 
     def test_level_allowed(self):
         self.assertTrue(level_allowed("Staff Engineer", []))
         self.assertTrue(level_allowed("Product Engineer", ["senior"]))
         self.assertFalse(level_allowed("Frontend Engineer II", ["senior"]))
         self.assertTrue(level_allowed("Senior/Staff Engineer", ["senior"]))
+        self.assertTrue(level_allowed("Mid-Market Account Executive", ["senior"]))
 
     def test_slug_rules(self):
         self.assertTrue(is_slug("forward-deployed-engineer"))
