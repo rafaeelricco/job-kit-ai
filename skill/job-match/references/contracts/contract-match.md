@@ -23,16 +23,16 @@ Role type are defined by comparison alone, so `scripts/score.py` derives them fr
 the CandidateProfile and JobProfile it receives; workers leave those three cells
 `null` and fill the rest.
 
-| Criterion         | Codes                                                                                                                                                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary stack     | Code. Raw `{"held": k, "required": n}` counts (direct hold); either list empty → —                                                                                                                         |
-| Experience        | Code. Job token with no one- or two-digit integer → —; else min N = the first one (`6+ years`→6, `8-10 years`→8, `12+`→12, `1099 contract, 5+ years`→5); candidate ≥ N → 20; short → 10; either `null` → — |
-| Seniority         | Same printed token as JobProfile `seniority` in `experience[].position` → 15; one step on intern–junior–mid–senior–staff–principal → 8; posting token not on that ladder, or no candidate position prints a ladder token → —; else 0. Job `null` → —       |
-| Role type         | Code. JobProfile `title` contains a `candidate.roles[]` string as whole words (case-insensitive, punctuation ignored) → 15; else 0. `roles` empty → —                                                      |
-| Location / remote | Shared `work_model` and (remote or named-location match) → 10; shared `work_model` only → 5; else 0. Both unknown → —                                                                                      |
-| Domain            | Printed domain cue holds in `candidate.domains` → 5; cue present, no hold → 0; no cue → —                                                                                                                  |
-| Language          | Soft extra met → 5; printed extra unmet → 0; none → —                                                                                                                                                      |
-| Preferences       | `candidate.preferences` agree with JobProfile `work_model` / `location` → 5; conflict → 0; all blank → —                                                                                                   |
+| Criterion         | Codes                                                                                                                                                                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary stack     | Code. Raw `{"held": k, "required": n}` counts (direct hold); either list empty → —                                                                                                                                                                   |
+| Experience        | Code. Job token with no one- or two-digit integer → —; else min N = the first one (`6+ years`→6, `8-10 years`→8, `12+`→12, `1099 contract, 5+ years`→5); candidate ≥ N → 20; short → 10; either `null` → —                                           |
+| Seniority         | Same printed token as JobProfile `seniority` in `experience[].position` → 15; one step on intern–junior–mid–senior–staff–principal → 8; posting token not on that ladder, or no candidate position prints a ladder token → —; else 0. Job `null` → — |
+| Role type         | Code. JobProfile `title` contains a `candidate.roles[]` string as whole words (case-insensitive, punctuation ignored) → 15; else 0. `roles` empty → —                                                                                                |
+| Location / remote | Shared `work_model` and (remote or named-location match) → 10; shared `work_model` only → 5; else 0. Both unknown → —                                                                                                                                |
+| Domain            | Printed domain cue holds in `candidate.domains` → 5; cue present, no hold → 0; no cue → —                                                                                                                                                            |
+| Language          | Soft extra met → 5; printed extra unmet → 0; none → —                                                                                                                                                                                                |
+| Preferences       | `candidate.preferences` agree with JobProfile `work_model` / `location` → 5; conflict → 0; all blank → —                                                                                                                                             |
 
 **Verified quote.** A JobProfile `quotes[term]` that contains the term
 (case-insensitive) and appears verbatim, whitespace-folded only, in the JobProfile
@@ -54,13 +54,13 @@ A blocked posting gets no level. Rules are checked top-down; the first match win
 A level is whatever `scripts/score.py` computes from the (possibly review-corrected)
 inputs; review corrects inputs and never sets a level, and nothing edits one by hand.
 
-| Level             | Meaning                                                                      | Rule                                                                                                                                                             |
-| ----------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Insufficient info | The posting does not state enough to judge                                   | `required_skills` empty, or Seniority, Experience, and Role type all —                                                                                           |
-| Low               | Several must-haves missing, or a core mismatch (stack, seniority) | Seniority 0 (two or more steps off), misses ≥ 2, or Role type 0 with misses = 1 or Seniority 8 |
-| Medium            | One must-have missing or weakly supported, a title outside the target roles, or a notable risk | Misses = 1, Role type 0, Seniority 8 (one step), any kept risk, or a held required skill without a verified quote |
-| Perfect fit       | Every must-have held with evidence, no risk                                  | Misses = 0, Experience 20, Seniority 15, Role type 15, every preferred skill held, Location 10 or —, no 0 in Location / Domain / Language / Preferences, no risk |
-| Strong            | Must-haves held; minor nice-to-have gaps at most                             | Misses = 0 and not Perfect fit                                                                                                                                   |
+| Level             | Meaning                                                                                        | Rule                                                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Insufficient info | The posting does not state enough to judge                                                     | `required_skills` empty, or Seniority, Experience, and Role type all —                                                                                           |
+| Low               | Several must-haves missing, or a core mismatch (stack, seniority)                              | Seniority 0 (two or more steps off), misses ≥ 2, or Role type 0 with misses = 1 or Seniority 8                                                                   |
+| Medium            | One must-have missing or weakly supported, a title outside the target roles, or a notable risk | Misses = 1, Role type 0, Seniority 8 (one step), any kept risk, or a held required skill without a verified quote                                                |
+| Perfect fit       | Every must-have held with evidence, no risk                                                    | Misses = 0, Experience 20, Seniority 15, Role type 15, every preferred skill held, Location 10 or —, no 0 in Location / Domain / Language / Preferences, no risk |
+| Strong            | Must-haves held; minor nice-to-have gaps at most                                               | Misses = 0 and not Perfect fit                                                                                                                                   |
 
 Report order, best first: Perfect fit, Strong, Medium, Low, Insufficient info.
 Within a level, newest `first_seen` first (a pasted posting counts as newest), then
