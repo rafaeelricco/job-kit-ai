@@ -25,9 +25,16 @@ class ArgsError(ValueError):
 
 
 def _top(value: Optional[str]) -> int:
-    if value is None or not (value.isascii() and value.isdigit()) or int(value) < 1:
-        raise ArgsError(f"--top needs one positive integer, got {value!r}")
-    return int(value)
+    error = ArgsError(f"--top needs one positive integer, got {value!r}")
+    if value is None or not (value.isascii() and value.isdigit()):
+        raise error
+    try:
+        top = int(value)
+    except ValueError:  # past Python's integer-string digit limit
+        raise error from None
+    if top < 1:
+        raise error
+    return top
 
 
 def _statuses(value: Optional[str]) -> List[str]:

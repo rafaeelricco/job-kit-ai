@@ -66,6 +66,11 @@ class ModifierRules(unittest.TestCase):
             with self.subTest(tokens=tokens), self.assertRaises(ArgsError):
                 ok(tokens)
 
+    @unittest.skipUnless(hasattr(sys, "set_int_max_str_digits"), "no integer-string digit limit")
+    def test_top_past_digit_limit_stops(self):
+        with self.assertRaises(ArgsError):
+            ok(["--top", "9" * (sys.get_int_max_str_digits() + 1)])
+
     def test_typesafe_takes_no_value_and_is_legal_with_every_selector(self):
         self.assertTrue(ok(["--typesafe"])["typesafe"])
         self.assertTrue(ok(["all", "--typesafe"])["typesafe"])
