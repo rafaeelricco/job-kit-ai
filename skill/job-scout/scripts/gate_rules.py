@@ -175,7 +175,7 @@ def eligibility(row: dict, match: Match) -> Tuple[str, Optional[str], str]:
     excluded = [(label, match(label)) for printed in row.get("exclude") or [] for label in labels(printed, match)]
     excluded += [(label, None) for label, _ in included if CARVE_OUT.search(label)]
     included = [(label, verdict) for label, verdict in included if not CARVE_OUT.search(label)]
-    authorization = row.get("authorization") or "none"
+    authorization = row.get("authorization", "none")
 
     def names(pairs: list, verdict: Optional[bool]) -> str:
         return ", ".join(dict.fromkeys(label for label, found in pairs if found is verdict))
@@ -215,7 +215,7 @@ def check(row: object) -> dict:
         raise ValueError("places must be an array of {label, country} with string values")
     if not _strings(row.get("include") or []) or not _strings(row.get("exclude") or []):
         raise ValueError("include and exclude must be arrays of strings")
-    if (row.get("authorization") or "none") not in AUTHORIZATION:
+    if row.get("authorization", "none") not in AUTHORIZATION:
         raise ValueError("authorization must be one of: " + ", ".join(AUTHORIZATION))
     return row
 

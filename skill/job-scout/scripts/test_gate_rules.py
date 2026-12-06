@@ -157,7 +157,8 @@ class Eligibility(unittest.TestCase):
         for bad in ({"residence": "Atlantis"}, {"residence": None}, {"rows": [{"places": ["Brazil"]}]},
                     {"rows": [{"places": [{"label": "Brazil", "country": 7}]}]},
                     {"rows": [{"work_model": "remote"}]}, {"rows": [{"include": "Brazil"}]},
-                    {"rows": [{"authorization": "maybe"}]}):
+                    {"rows": [{"authorization": "maybe"}]}, {"rows": [{"authorization": ""}]},
+                    {"rows": [{"authorization": None}]}):
             with self.assertRaises(ValueError, msg=bad):
                 run(dict({"rows": [], "residence": "Brazil", "now": NOW}, **bad))
 
