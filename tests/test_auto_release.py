@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import auto_release  # noqa: E402
 
 
-def workflow_run(number, conclusion="success", status="completed", event="pull_request_target"):
+def workflow_run(number, conclusion="success", status="completed", event="push"):
     return dict(run_number=number, conclusion=conclusion, status=status,
                 event=event, html_url=f"https://github.test/runs/{number}")
 
@@ -52,7 +52,7 @@ class VersionAndOrderTests(unittest.TestCase):
                 self.assertIn("RELEASE_SKIP_THROUGH_RUN to 2", decision.reason)
 
     def test_success_skip_and_manual_skip_boundaries(self):
-        runs = tuple(map(auto_release.decode_run, [workflow_run(1, "failure", event="push"), workflow_run(2),
+        runs = tuple(map(auto_release.decode_run, [workflow_run(1, "failure", event="pull_request_target"), workflow_run(2),
                          workflow_run(3, "skipped"), workflow_run(5, "failure")]))
         for current, skip, expected in ((4, 0, auto_release.Proceed()), (6, 5, auto_release.Proceed()),
                                        (5, 5, auto_release.Skipped(auto_release.RunNumber(5))),
@@ -142,18 +142,12 @@ class AutomationTests(unittest.TestCase):
         self.git("push", "origin", "HEAD:refs/heads/main")
         self.env = {
             "GITHUB_REPOSITORY": "fixture/job-kit", "GITHUB_RUN_ID": "900",
-            "GITHUB_EVENT_NAME": "pull_request_target",
-            "GITHUB_EVENT_PATH": str(self.root / "event.json"),
+            "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": self.sha,
             "GITHUB_OUTPUT": str(self.root / "outputs"),
             "RELEASE_SHA": self.sha, "RELEASE_BUMP": "patch",
             "RELEASE_SKIP_THROUGH_RUN": "0",
         }
-        self.event = {
-            "action": "closed", "pull_request": {
-                "merged": True, "merge_commit_sha": self.sha, "labels": [],
-                "base": {"ref": "main", "repo": {"full_name": "fixture/job-kit"}},
-            },
-        }
+        self.pulls = [self.pull()]
         self.current_number = 3
         self.runs = [workflow_run(1), workflow_run(2), workflow_run(3, None, "in_progress")]
         self.releases = []
@@ -162,6 +156,13 @@ class AutomationTests(unittest.TestCase):
         self.fail_upload = False
         self.publish_before_upload = False
         self.adapters = auto_release.ReleaseAdapters(self.runner, self.build)
+
+    def pull(self, labels=(), **changes):
+        pr = {"merged_at": "2026-12-06T00:00:00Z", "merge_commit_sha": self.sha,
+              "labels": [{"name": name} for name in labels],
+              "base": {"ref": "main", "repo": {"full_name": "fixture/job-kit"}}}
+        pr.update(changes)
+        return pr
 
     def runner(self, args):
         result = self.fake_run(list(args), cwd=self.work, capture_output=True, text=True)
@@ -220,7 +221,9 @@ class AutomationTests(unittest.TestCase):
             if arg in {"-f", "-F"}:
                 name, value = args[index + 1].split("=", 1)
                 fields[name] = json.loads(value) if arg == "-F" else value
-        if endpoint.endswith("/actions/runs/900"):
+        if endpoint.endswith(f"/commits/{self.sha}/pulls"):
+            result = self.pulls
+        elif endpoint.endswith("/actions/runs/900"):
             result = dict(workflow_id=7, run_number=self.current_number)
         elif "/actions/workflows/7/runs?" in endpoint:
             page = int(endpoint.rsplit("page=", 1)[1])
@@ -246,7 +249,6 @@ class AutomationTests(unittest.TestCase):
         return subprocess.CompletedProcess(args, 0, json.dumps(result), "")
 
     def admit(self):
-        Path(self.env["GITHUB_EVENT_PATH"]).write_text(json.dumps(self.event), encoding="utf-8")
         auto_release.admit(auto_release.admit_config(self.env), self.runner)
         return Path(self.env["GITHUB_OUTPUT"]).read_text()
 
@@ -254,27 +256,42 @@ class AutomationTests(unittest.TestCase):
         return [args for args in self.calls if args[1:3] == ["release", "upload"]
                 or ("--method" in args and args[args.index("--method") + 1] != "GET")]
 
-    def test_admission_uses_merge_sha_and_label_precedence(self):
+    def test_admission_uses_pushed_sha_and_label_precedence(self):
         for labels, bump in (([], "patch"), (["release:minor"], "minor"),
                              (["release:major", "release:minor"], "major")):
-            self.event["pull_request"]["labels"] = [{"name": name} for name in labels]
+            self.pulls = [self.pull(labels)]
             Path(self.env["GITHUB_OUTPUT"]).unlink(missing_ok=True)
             self.assertEqual(self.admit(), f"proceed=true\nmerge_sha={self.sha}\nbump={bump}\n")
         self.assertEqual(self.writes(), [])
 
+    def test_only_the_pr_merged_as_this_commit_sets_the_bump(self):
+        others = [self.pull(["release:major"], merged_at=None),
+                  self.pull(["release:major"], merge_commit_sha="f" * 40),
+                  self.pull(["release:major"], base={"ref": "develop", "repo": {"full_name": "fixture/job-kit"}}),
+                  self.pull(["release:major"], base={"ref": "main", "repo": {"full_name": "fork/job-kit"}})]
+        for pulls in (others, []):
+            with self.subTest(pulls=len(pulls)):
+                self.pulls = pulls
+                Path(self.env["GITHUB_OUTPUT"]).unlink(missing_ok=True)
+                self.assertIn("bump=patch", self.admit())
+
+    def test_dispatch_bump_input_overrides_labels(self):
+        self.pulls = [self.pull(["release:major"])]
+        for value, bump in (("auto", "major"), ("", "major"), ("minor", "minor"), ("patch", "patch")):
+            with self.subTest(value=value), patch.dict(self.env, {"GITHUB_EVENT_NAME": "workflow_dispatch",
+                                                                  "RELEASE_BUMP_INPUT": value}):
+                Path(self.env["GITHUB_OUTPUT"]).unlink(missing_ok=True)
+                self.assertIn(f"bump={bump}", self.admit())
+        with patch.dict(self.env, {"RELEASE_BUMP_INPUT": "huge"}), self.assertRaises(ValueError):
+            self.admit()
+
     def test_invalid_events_and_checkout_are_rejected(self):
-        for key, value in (("merged", False), ("merge_commit_sha", "f" * 40),
-                           ("merge_commit_sha", None)):
-            with self.subTest(key=key, value=value):
-                with patch.dict(self.event["pull_request"], {key: value}):
-                    with self.assertRaises(ValueError):
-                        self.admit()
-        with patch.dict(self.event["pull_request"]["base"], {"ref": "develop"}):
-            with self.assertRaises(ValueError):
-                self.admit()
-        with patch.dict(self.env, {"GITHUB_EVENT_NAME": "push"}):
-            with self.assertRaises(ValueError):
-                self.admit()
+        for key, value in (("GITHUB_EVENT_NAME", "pull_request_target"), ("GITHUB_EVENT_NAME", "pull_request"),
+                           ("GITHUB_REF", "refs/heads/develop"), ("GITHUB_REF", "refs/tags/v1.0.0"),
+                           ("GITHUB_SHA", "f" * 40), ("GITHUB_SHA", "HEAD")):
+            with self.subTest(key=key, value=value), patch.dict(self.env, {key: value}):
+                with self.assertRaises(ValueError):
+                    self.admit()
         self.assertEqual(self.calls, [])
 
     def test_admission_paginates_and_blocks_ci_failure_before_tagging(self):
