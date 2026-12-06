@@ -42,6 +42,13 @@ class GeographyTests(unittest.TestCase):
         self.assertEqual(result["matches"], [None, None, None, None, True, False, False])
         self.assertEqual(geography_payload({"country": "Canada", "places": ["CA"]})[1]["matches"], [True])
 
+    def test_bare_us_is_never_a_state_abbreviation(self):
+        self.assertEqual(geography_payload({"country": "Brazil", "places": ["US", "us", "CA"]})[1]["matches"], [False, False, None])
+
+    def test_leading_article_is_ignored(self):
+        self.assertEqual(geography_payload({"country": "Brazil", "places": ["The Netherlands", "the Bahamas", "The"]})[1]["matches"], [False, False, None])
+        self.assertEqual(geography_payload({"country": "The Netherlands", "places": ["EU"]})[1]["matches"], [True])
+
     def test_us_state_name_georgia_stays_unknown_for_a_us_residence(self):
         self.assertEqual(geography_payload({"country": "United States", "places": ["Georgia", "Texas", "GEO"]})[1]["matches"], [None, None, False])
         self.assertEqual(geography_payload({"country": "Georgia", "places": ["Georgia"]})[1]["matches"], [True])

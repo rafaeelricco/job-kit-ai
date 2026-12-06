@@ -407,13 +407,26 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
 
     def test_eligibility_never_reads_search_markets(self):
         gate = instruction_text(FLOW_GATE)
-        self.assertIn("residence matches the printed permitted candidate locations", gate)
-        self.assertIn("no explicit authorization requirement remains unmet or unknown → `confirmed`", gate)
-        self.assertIn("never match from search markets, citizenship, timezone, or the company's country", gate)
-        self.assertIn("`work_model: remote` alone", gate)
+        self.assertIn("never fill them from search markets, citizenship, timezone, or the company's country", gate)
+        self.assertIn("`work_model: remote` alone is `unknown`", gate)
         self.assertNotIn("a named `locations` entry", gate)
         rank = instruction_text(FLOW_RANK)
         self.assertNotIn("`score`", rank)
+
+    def test_gate_eligibility_is_scripted_and_unknown_is_never_dropped(self):
+        # The roll-up itself lives in skill/job-scout/scripts/test_gate_rules.py.
+        gate = instruction_text(FLOW_GATE)
+        self.assertIn("`eligibility` is the value `./scripts/gate_rules.py` returns for the row", gate)
+        self.assertIn("never call `geography.py` to decide it", gate)
+        self.assertIn("run `./scripts/gate_rules.py` once, on every row together", gate)
+        self.assertIn("drop each row it returns with a `drop`, and no other row", gate)
+        self.assertIn("a row without a returned verdict → name it and end", gate)
+        self.assertIn("an `unknown` row is never a drop", gate)
+        self.assertIn("never select, sample, or cap those rows", gate)
+        self.assertIn("every dropped row is one gaps line", gate)
+        self.assertNotIn("remote permitted candidate locations incompatible with residence", gate)
+        self.assertIn("kit drop (one line per row", instruction_text(FLOW_RANK))
+        self.assertIn("`work_model`, and `places`", instruction_text(FLOW_EXTRACT))
 
     def test_search_in_drop_never_reads_remote_postings(self):
         clause = "onsite or hybrid-without-remote place that matches no `location.search_in` entry"

@@ -4,7 +4,8 @@ For every candidate, retain the complete JD in run-local context: Match reads
 it, and persist writes it as the dossier's `## Posting`
 (`job-store/references/schemas/schema-dossier.md` "Posting body"). When `api_evidence.job`
 is present, run `./scripts/api_posting.py` with `{"ats", "job"}` and take its
-`posting`, `jd_date`, and `work_model`.
+`posting`, `jd_date`, `work_model`, and `places`. `places` is run-local, like
+`posting`; it never enters the Verified schema.
 
 If `posting` is `null`, the API marks the body
 truncated, or the body is visibly clipped, open only that candidate's

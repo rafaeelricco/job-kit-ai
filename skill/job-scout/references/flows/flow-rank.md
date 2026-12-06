@@ -23,4 +23,4 @@ Separately report posting-level browser fallbacks attempted, recovered, and
 unresolved from extraction. Name failure reasons under Gaps; successful empty
 boards and incomplete coverage are distinct outcomes.
 
-`### Gaps` — skipped, tool defects, uncertain, extract invalid, kit drop, match below bar, match insufficient info, match blocked, match unavailable. Omit if empty.
+`### Gaps` — skipped, tool defects, uncertain, extract invalid, kit drop (one line per row, `./references/flows/flow-gate.md`), match below bar, match insufficient info, match blocked, match unavailable. Omit if empty.
