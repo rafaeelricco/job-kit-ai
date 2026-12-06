@@ -2,7 +2,7 @@
 """Decide the /job-match selector and modifiers from raw argument tokens.
 
 stdin: ``{"tokens": [str], "dossiers": [filename under scout/jobs/],
-"has_posting": bool}``. ``has_posting`` is the caller's judgment that the
+"has_posting": bool}``; ``tokens`` and ``has_posting`` are required. ``has_posting`` is the caller's judgment that the
 message already holds a posting body (role text or structured facts, not a
 lone company/title token).
 
@@ -106,7 +106,7 @@ def main() -> int:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
         if not isinstance(payload, dict) or "tokens" not in payload:
             raise ArgsError("stdin must be an object with tokens")
-        has_posting = payload.get("has_posting", False)
+        has_posting = payload.get("has_posting")
         if not isinstance(has_posting, bool):
             raise ArgsError("has_posting must be true or false")
         output = parse(_strings(payload, "tokens"), _strings(payload, "dossiers"), has_posting)
