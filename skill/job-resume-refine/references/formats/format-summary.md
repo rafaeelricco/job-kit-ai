@@ -47,10 +47,8 @@ A quoted phrase below is the failure, not a paraphrase of one.
 - `Passionate, results-driven engineer` — adjectives no Fact prints.
 - `It worked`, `the client was happy`, `shipped to production` — not outcomes.
 - `I am confident that`, `I believe I could`, `maybe` — hedges.
-- `{n}+ years` above both what `job-match/scripts/years.py` returns and the
-  base Summary's figure — years round down.
-- `{n}+ years` below the base Summary's figure, or counted from a subset of
-  roles. The duration is the career total.
+- `{n}+ years` other than the career figure `contract-refine.md` "Claims and
+  evidence" defines.
 - `5+ years, 2+ in AI` — a per-skill or per-discipline duration. No Fact
   file dates a skill.
 - A process count — PRs, lines of code, commits, files touched.
