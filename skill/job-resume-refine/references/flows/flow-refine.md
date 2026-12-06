@@ -147,6 +147,7 @@ Write `{dir}/match-report.md` exactly as
         {stem}.pdf
 
 - **Failure:** print extraction and source-comparison diagnostics, delete the
-  failed `.tex` and `.pdf`, and restore the prior package. With no prior
+  failed `.tex` and `.pdf`, and restore the prior package, including no
+  `extraction-report.json` when the prior package had none. With no prior
   package, leave `match-report.md` at `verdict: **FAIL**` and keep any
   `extraction-report.json` diagnostics. A stop leaves no new PASS package.
