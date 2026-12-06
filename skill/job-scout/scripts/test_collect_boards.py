@@ -133,7 +133,7 @@ class BoardApiTests(unittest.TestCase):
         })
         self.assertEqual(acme["api_facts"], {
             "posting": "Build", "jd_date": "2026-10-21", "work_model": "—", "workplace_type": "—", "is_remote": None,
-            "locations": ["Remote"], "countries": [], "employment_type": "—", "compensation": "—", "apply_url": "—",
+            "places": [{"label": "Remote", "country": ""}], "employment_type": "—", "compensation": "—", "apply_url": "—",
         })
         self.assertEqual(out["lists"], [])
 
@@ -187,7 +187,7 @@ class BoardApiTests(unittest.TestCase):
         self.assertEqual((code, self.summary(out)), (0, [("acme", "ok", 1, 1)]))
         self.assertEqual(out["candidates"][0]["api_facts"], {
             "posting": "Build APIs", "jd_date": "2026-10-21", "work_model": "—", "workplace_type": "—",
-            "is_remote": None, "locations": ["Remote"], "countries": [], "employment_type": "—",
+            "is_remote": None, "places": [{"label": "Remote", "country": ""}], "employment_type": "—",
             "compensation": "—", "apply_url": "—",
         })
 

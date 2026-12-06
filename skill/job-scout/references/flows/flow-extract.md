@@ -6,12 +6,13 @@ it, and persist writes it as the dossier's `## Posting`
 is present, the collector already extracted the API's facts
 (`./scripts/api_posting.py` `facts`): run no script per candidate and never look
 for a raw job object. `posting` is the complete text of the file at
-`posting_file`; read that file. Copy `jd_date`, `work_model`, and `apply_url`
-into their Verified cells as given. `locations` is every printed place, primary
-first: join them with `; ` for the `location` cell. `compensation` is the
-printed pay for the `salary` cell. `workplace_type`, `is_remote`, `countries`,
-and `employment_type` are not Verified cells: keep them beside the row as
-run-local API facts for the gate's work-arrangement and geography reading.
+`posting_file`; read that file. Take its `jd_date`, `apply_url`, `work_model`, and `places`
+as given. `places` is every location the API prints, in API order: join the
+labels with `; ` for the `location` cell. `compensation` is the
+printed pay for the `salary` cell. `places`, `workplace_type`, `is_remote`,
+and `employment_type` are run-local, like `posting`; they never enter the
+Verified schema. The gate takes `places` as given and reads the other three
+beside the JD's stated work arrangement.
 
 If `posting_file` is `null`, the API marks the body
 truncated, or the body is visibly clipped, open only that candidate's

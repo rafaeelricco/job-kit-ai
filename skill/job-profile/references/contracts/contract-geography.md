@@ -21,10 +21,10 @@ matching; run `/job-profile continue fill basics.country`.
 
 Canonical country names, their short forms without a parenthetical, common
 English names (Netherlands, South Korea, Russia, Vietnam), and ISO identifiers
-resolve ignoring case and accents. A bare two-letter place label matches only
-the residence's own code (`US` for a United States residence); any other
-two-letter label (`CA`, `CO`, `NA`) may be a state or region abbreviation and
-stays unknown. For a United States residence the name Georgia may be the state
+resolve ignoring case, accents, and a leading `The`. A bare `US` is the United
+States for every residence. Any other bare two-letter place label matches only
+the residence's own code; otherwise (`CA`, `CO`, `NA`) it may be a state or
+region abbreviation and stays unknown. For a United States residence the name Georgia may be the state
 and stays unknown.
 LATAM / Latin America means the M49 Latin America and the Caribbean group.
 Worldwide / anywhere / global includes every resolved residence country.

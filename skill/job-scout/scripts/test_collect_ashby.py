@@ -86,6 +86,7 @@ class AshbyCollectTests(unittest.TestCase):
 
     def test_official_request_candidate_shape_evidence_and_facts(self):
         original = job(descriptionHtml="<p>Build useful tools</p>", workplaceType="Hybrid", isRemote=True,
+                       address={"postalAddress": {"addressCountry": "Spain", "addressLocality": "Madrid"}},
                        secondaryLocations=[{"location": "Lisbon"}], employmentType="FullTime",
                        compensation={"compensationTierSummary": "$150K – $180K"},
                        applyUrl="https://jobs.ashbyhq.com/acme/1/application")
@@ -110,7 +111,8 @@ class AshbyCollectTests(unittest.TestCase):
         self.assertEqual(facts["posting"], "Build useful tools")
         self.assertEqual(facts["jd_date"], candidate["date"][:10])
         self.assertEqual((facts["work_model"], facts["workplace_type"], facts["is_remote"]), ("Hybrid", "Hybrid", True))
-        self.assertEqual(facts["locations"], [candidate["location"], "Lisbon"])
+        self.assertEqual(facts["places"], [{"label": candidate["location"], "country": "Spain"},
+                                           {"label": "Lisbon", "country": ""}])
         self.assertEqual((facts["employment_type"], facts["compensation"], facts["apply_url"]),
                          ("FullTime", "$150K – $180K", "https://jobs.ashbyhq.com/acme/1"))
         self.assertEqual(out["slugs"], [{

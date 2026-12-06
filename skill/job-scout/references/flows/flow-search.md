@@ -112,7 +112,7 @@ Each API candidate carries run-local `api_evidence` with exactly
 `{"request_url": <actual API GET URL>, "board_url": <configured board root>}`
 and run-local `api_facts`, the named facts the collector read from the job
 (`./scripts/api_posting.py` `facts`): `posting_file`, `jd_date`, `work_model`,
-`workplace_type`, `is_remote`, `locations`, `countries`, `employment_type`,
+`workplace_type`, `is_remote`, `places`, `employment_type`,
 `compensation`, `apply_url`. `posting_file` is the absolute path of that
 posting's complete body as text, or `null` when the API gave none. The raw job
 object is not in the output.

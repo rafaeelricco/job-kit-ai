@@ -23,7 +23,7 @@ Boards branch (`boards` key present; ashby, greenhouse, lever): stdin swaps `slu
 "boards": [{"company_id", "name", "url", "enabled"?}, ...]. `lists` rows follow the pack rows unless
 their tenant is already a pack row, enabled or disabled. Each candidate adds
 "api_evidence": {"request_url", "board_url"} and "api_facts": the `api_posting.py` `facts` of its job
-(posting body, jd_date, work_model, locations, …); each `slugs` report adds
+(posting body, jd_date, work_model, places, …); each `slugs` report adds
 "company_id", "name", "board_url", "http_status". A bad board root or a malformed job fails that board alone;
 an untitled job is skipped.
 

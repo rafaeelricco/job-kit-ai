@@ -12,8 +12,10 @@ links and section order.
    "work_model": "Remote" | "Hybrid" | "Onsite" | "—",
    "workplace_type": str | "—",     the API's own workplace word
    "is_remote": bool | None,         Ashby `isRemote`; None elsewhere
-   "locations": [str, ...],          every printed place, primary first
-   "countries": [str, ...],
+   "places": [{"label": str, "country": str}, ...],
+                                     every location the API prints, in API order; `country` is that
+                                     location's structured address country when the address names a
+                                     locality or region (a point place), else ""
    "employment_type": str | "—",
    "compensation": str | "—",
    "apply_url": "https://…" | "—"}   normalized per `job-store/scripts/normalize_url.py`
@@ -94,10 +96,6 @@ def _list(value: object) -> list:
     return value if isinstance(value, list) else []
 
 
-def _unique(values: List[str]) -> List[str]:
-    return list(dict.fromkeys(v for v in values if v))
-
-
 def posting(ats: str, job: dict) -> Optional[str]:
     if ats == "ashby":
         body = _text(job.get("descriptionPlain")) or to_text(_text(job.get("descriptionHtml")))
@@ -166,25 +164,24 @@ def workplace_type(ats: str, job: dict) -> str:
     return _line(value) or UNKNOWN
 
 
-def locations(ats: str, job: dict) -> List[str]:
-    if ats == "ashby":
-        secondary = [_dict(entry).get("location") for entry in _list(job.get("secondaryLocations"))]
-        return _unique([_line(place) for place in [job.get("location")] + secondary])
-    if ats == "greenhouse":
-        return _unique([_line(_dict(job.get("location")).get("name"))])
-    categories = _dict(job.get("categories"))
-    every = [_line(place) for place in _list(categories.get("allLocations"))]
-    return _unique(every) or _unique([_line(categories.get("location"))])
+def _ashby_place(entry: dict) -> dict:
+    postal = _dict(_dict(entry.get("address")).get("postalAddress"))
+    # A country with no locality or region is as likely the employer's as the place's.
+    point = _text(postal.get("addressLocality")) or _text(postal.get("addressRegion"))
+    return {"label": _line(entry.get("location")), "country": _line(postal.get("addressCountry")) if point else ""}
 
 
-def countries(ats: str, job: dict) -> List[str]:
+def places(ats: str, job: dict) -> List[dict]:
     if ats == "ashby":
-        places = [job] + _list(job.get("secondaryLocations"))
-        return _unique([_line(_dict(_dict(_dict(place).get("address")).get("postalAddress")).get("addressCountry"))
-                        for place in places])
-    if ats == "lever":
-        return _unique([_line(job.get("country"))])
-    return []
+        entries = [job] + [e for e in _list(job.get("secondaryLocations")) if isinstance(e, dict)]
+        found = [_ashby_place(entry) for entry in entries]
+    elif ats == "greenhouse":
+        found = [{"label": _line(_dict(job.get("location")).get("name")), "country": ""}]
+    else:
+        categories = _dict(job.get("categories"))
+        names = _list(categories.get("allLocations")) or [categories.get("location")]
+        found = [{"label": _line(name), "country": ""} for name in names]
+    return [place for place in found if place["label"]]
 
 
 def employment_type(ats: str, job: dict) -> str:
@@ -198,9 +195,16 @@ def employment_type(ats: str, job: dict) -> str:
 
 
 def _amount(value: object) -> str:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return ""
-    return str(int(value)) if value == int(value) else str(value)
+    try:
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                return ""
+            return str(int(value)) if value == int(value) else str(value)
+        return str(value)
+    except (OverflowError, ValueError):  # an integer past the interpreter's digit limit
+        return ""
 
 
 def compensation(ats: str, job: dict) -> str:
@@ -239,8 +243,7 @@ def facts(ats: str, job: dict) -> dict:
         "work_model": work_model(ats, job),
         "workplace_type": workplace_type(ats, job),
         "is_remote": remote if isinstance(remote, bool) else None,
-        "locations": locations(ats, job),
-        "countries": countries(ats, job),
+        "places": places(ats, job),
         "employment_type": employment_type(ats, job),
         "compensation": compensation(ats, job),
         "apply_url": apply_url(ats, job),

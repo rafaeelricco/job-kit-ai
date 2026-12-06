@@ -1,6 +1,6 @@
 import unittest
 
-from api_posting import ATS, facts, jd_date, posting, to_text, work_model
+from api_posting import ATS, facts, jd_date, places, posting, to_text, work_model
 
 # Synthetic jobs in each API's own field names.
 ASHBY_JOB = {
@@ -35,7 +35,7 @@ LEVER_JOB = {
 }
 EMPTY_FACTS = {
     "posting": None, "jd_date": "—", "work_model": "—", "workplace_type": "—", "is_remote": None,
-    "locations": [], "countries": [], "employment_type": "—", "compensation": "—", "apply_url": "—",
+    "places": [], "employment_type": "—", "compensation": "—", "apply_url": "—",
 }
 
 
@@ -111,7 +111,8 @@ class Facts(unittest.TestCase):
         self.assertEqual(facts("ashby", ASHBY_JOB), {
             "posting": "ABOUT\n\nWe build.", "jd_date": "2026-10-20", "work_model": "Hybrid",
             "workplace_type": "Hybrid", "is_remote": True,
-            "locations": ["Berlin", "Lisbon", "Remote - EMEA"], "countries": ["Germany", "Portugal"],
+            "places": [{"label": "Berlin", "country": "Germany"}, {"label": "Lisbon", "country": ""},
+                       {"label": "Berlin", "country": ""}, {"label": "Remote - EMEA", "country": ""}],
             "employment_type": "FullTime", "compensation": "€90K – €120K • Offers Equity",
             "apply_url": "https://jobs.ashbyhq.com/acme/1",
         })
@@ -119,15 +120,17 @@ class Facts(unittest.TestCase):
     def test_greenhouse_facts(self):
         self.assertEqual(facts("greenhouse", GREENHOUSE_JOB), {
             "posting": "Rust & Go", "jd_date": "2026-10-19", "work_model": "Remote", "workplace_type": "Remote",
-            "is_remote": None, "locations": ["Toronto, Canada"], "countries": [], "employment_type": "Full-time",
+            "is_remote": None, "places": [{"label": "Toronto, Canada", "country": ""}],
+            "employment_type": "Full-time",
             "compensation": "—", "apply_url": "—",
         })
 
     def test_lever_facts(self):
         self.assertEqual(facts("lever", LEVER_JOB), {
             "posting": "Opening.\n\n### Requirements\n- Python", "jd_date": "2026-10-20", "work_model": "Remote",
-            "workplace_type": "remote", "is_remote": None, "locations": ["São Paulo", "Remote - Brazil"],
-            "countries": ["BR"], "employment_type": "Full-time",
+            "workplace_type": "remote", "is_remote": None,
+            "places": [{"label": "São Paulo", "country": ""}, {"label": "Remote - Brazil", "country": ""}],
+            "employment_type": "Full-time",
             "compensation": "100000–150000 USD per-year-salary", "apply_url": "https://jobs.lever.co/acme/1",
         })
 
@@ -146,8 +149,8 @@ class Facts(unittest.TestCase):
                                               "scrapeableCompensationSalarySummary": "€90K - €120K"})
         self.assertEqual(facts("ashby", ashby)["compensation"], "€90K - €120K")
         lever = dict(LEVER_JOB, categories={"location": "Lima"}, salaryDescriptionPlain="Up to\n$150k  + bonus")
-        self.assertEqual((facts("lever", lever)["locations"], facts("lever", lever)["compensation"]),
-                         (["Lima"], "Up to $150k + bonus"))
+        self.assertEqual((facts("lever", lever)["places"], facts("lever", lever)["compensation"]),
+                         ([{"label": "Lima", "country": ""}], "Up to $150k + bonus"))
 
     def test_apply_url_is_normalized_like_a_stored_url(self):
         ashby = dict(ASHBY_JOB, applyUrl="https://Jobs.AshbyHQ.com/acme/1/application?utm_source=x&b=2#form")
@@ -157,6 +160,9 @@ class Facts(unittest.TestCase):
         self.assertEqual(facts("ashby", dict(ASHBY_JOB, applyUrl="https://[bad/1"))["apply_url"], "—")
 
     def test_non_finite_pay_is_unknown(self):
+        huge = 10 ** 1000
+        self.assertEqual(facts("lever", dict(LEVER_JOB, salaryRange={"min": 1, "max": huge}))["compensation"],
+                         "1–" + str(huge))
         for low, high in ((float("inf"), 5), (1, float("nan")), (float("-inf"), float("inf")), (True, 5)):
             job = dict(LEVER_JOB, salaryRange={"min": low, "max": high, "currency": "USD"})
             self.assertEqual(facts("lever", job)["compensation"], "—")
@@ -182,8 +188,39 @@ class Facts(unittest.TestCase):
                         for name in ("jd_date", "work_model", "workplace_type", "employment_type",
                                      "compensation", "apply_url"):
                             self.assertIsInstance(out[name], str)
-                        for name in ("locations", "countries"):
-                            self.assertTrue(all(isinstance(place, str) and place for place in out[name]))
+                        for place in out["places"]:
+                            self.assertTrue(isinstance(place["label"], str) and place["label"])
+                            self.assertIsInstance(place["country"], str)
+
+
+
+class Places(unittest.TestCase):
+    def test_ashby_primary_and_secondary_in_api_order(self):
+        job = {"location": "Lisbon",
+               "address": {"postalAddress": {"addressCountry": "Portugal", "addressLocality": "Lisbon"}},
+               "secondaryLocations": [{"location": "Remote - Spain", "address": {"postalAddress": {}}},
+                                      {"location": "Austin", "address": {"postalAddress": {
+                                          "addressCountry": "United States", "addressRegion": "Texas"}}},
+                                      {"location": "", "address": None}, "junk"]}
+        self.assertEqual(places("ashby", job), [{"label": "Lisbon", "country": "Portugal"},
+                                                {"label": "Remote - Spain", "country": ""},
+                                                {"label": "Austin", "country": "United States"}])
+
+    def test_ashby_country_without_a_locality_or_region_is_not_the_places(self):
+        job = {"location": "EMEA", "address": {"postalAddress": {"addressCountry": "United Kingdom"}}}
+        self.assertEqual(places("ashby", job), [{"label": "EMEA", "country": ""}])
+
+    def test_greenhouse_prints_one_label(self):
+        self.assertEqual(places("greenhouse", {"location": {"name": "Remote, Canada"}}),
+                         [{"label": "Remote, Canada", "country": ""}])
+        self.assertEqual(places("greenhouse", {}), [])
+
+    def test_lever_prints_every_location(self):
+        job = {"categories": {"location": "United States", "allLocations": ["United States", "Brazil"]}}
+        self.assertEqual(places("lever", job), [{"label": "United States", "country": ""},
+                                                {"label": "Brazil", "country": ""}])
+        self.assertEqual(places("lever", {"categories": {"location": "Berlin"}}), [{"label": "Berlin", "country": ""}])
+        self.assertEqual(places("lever", {}), [])
 
 
 if __name__ == "__main__":
