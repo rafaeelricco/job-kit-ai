@@ -227,6 +227,14 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([s["slug"] for s in out["slugs"]], ["acme", "beta"])
 
+    def test_url_seeds_need_the_ats_family_domain(self):
+        fetch = make_fetch({lever_url("acme"): ok([])})
+        code, out = self.run_collect({
+            "route": LEVER, "lists": [], "positions": POSITIONS, "date_posted": "", "now": NOW,
+            "slugs": ["https://jobs.lever.co/acme/1", "https://clever.com/evil", "https://notlever.co/evil"]}, fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual(fetch.calls, [lever_url("acme")])
+
     def test_url_seeds_skip_lever_eu(self):
         fetch = make_fetch({lever_url("acme"): ok([])})
         code, out = self.run_collect({

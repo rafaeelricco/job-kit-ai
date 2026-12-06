@@ -51,6 +51,8 @@ ATTEMPTS = 5
 MAX_WAIT = 120.0
 TIMEOUT = 30
 EU_LEVER_HOSTS = ("jobs.eu.lever.co", "api.eu.lever.co")
+# A seed URL counts only on its ATS family's own domain, never a host that merely contains the name.
+ATS_DOMAINS = {"ashby": "ashbyhq.com", "greenhouse": "greenhouse.io", "lever": "lever.co"}
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 MISSING = object()
 ASHBY_API = "https://api.ashbyhq.com/posting-api/job-board/{slug}"
@@ -128,7 +130,9 @@ def resolve(node: object, path: str) -> object:
 def url_slug(raw: str, ats: str) -> Optional[str]:
     parts = urlsplit(raw.strip())
     host = (parts.hostname or "").lower()
-    if parts.scheme not in ("http", "https") or ats.lower() not in host or host in EU_LEVER_HOSTS:
+    domain = ATS_DOMAINS.get(ats.lower(), "")
+    in_family = bool(domain) and (host == domain or host.endswith("." + domain))
+    if parts.scheme not in ("http", "https") or not in_family or host in EU_LEVER_HOSTS:
         return None
     if ats.lower() == "greenhouse" and parts.path.startswith("/embed/"):
         found = parse_qs(parts.query).get("for", [""])[0]
