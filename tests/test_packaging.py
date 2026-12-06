@@ -25,7 +25,6 @@ from harness import REPO, read, skill_dirs  # noqa: E402
 
 sys.path.insert(0, str(REPO / "scripts"))
 
-from package_release import RETIRED_REQUIRED_FILES  # noqa: E402
 
 REMOTE_SH: Path = REPO / "scripts" / "remote.sh"
 REMOTE_PS1: Path = REPO / "scripts" / "remote.ps1"
@@ -238,6 +237,17 @@ class RequiredFilesTests(unittest.TestCase):
             "symmetric difference: %s" % sorted(difference),
         )
 
+    # Paths the next release drops on purpose, keyed by the release whose
+    # installer still requires them. Updating from that release with its own
+    # installed remote script is an accepted break; reinstall instead.
+    ACCEPTED_DROPS = {
+        "v1.0.64": frozenset({
+            "skill/job-list/SKILL.md",
+            "skill/job-list/references/flows/flow-job-list.md",
+            "skill/job-store/scripts/normalize_source.py",
+        }),
+    }
+
     def test_previous_release_required_files_still_declared(self):
         # An installed remote.sh / remote.ps1 checks a newer bundle against its
         # own list, so dropping a path breaks updates from that release.
@@ -261,16 +271,15 @@ class RequiredFilesTests(unittest.TestCase):
                 continue
             previous = required_files(installer.path, shown.stdout)
             with self.subTest(installer=installer.label, release=tag):
-                # A retired path package_release.py ships as a stub still
-                # reaches the bundle without being listed.
-                kept = set(self.declared[installer.label]) | set(RETIRED_REQUIRED_FILES)
-                dropped = sorted(set(previous) - kept)
+                accepted = self.ACCEPTED_DROPS.get(tag, frozenset())
+                dropped = sorted(
+                    set(previous) - set(self.declared[installer.label]) - accepted
+                )
                 self.assertEqual(
                     dropped,
                     [],
                     "%s drops paths that %s's installer requires in a bundle; "
-                    "keep each listed, or ship it from RETIRED_REQUIRED_FILES "
-                    "in scripts/package_release.py: %s"
+                    "keep each listed: %s"
                     % (installer.relative, tag, dropped),
                 )
 

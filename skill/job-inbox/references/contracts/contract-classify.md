@@ -83,8 +83,7 @@ Writable only when every item holds. Missing one → `skip`, `unmatched`, `noise
 3. Outcome ∈ `interview` | `offer` | `rejected`.
 4. Transition from current frontmatter `status:` is legal.
 5. This `(account_uid, thread_id)` not already logged on that dossier **with this
-   outcome**. Legacy naked `thread:{id}` reads as this account when the run bound
-   exactly one account; with several bound → unattributable — withhold write and Gap it.
+   outcome**.
 
 Classify from dossier `company`, `title`, `status`, latest `applied via` date on file,
 plus the fetched body.

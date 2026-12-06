@@ -14,12 +14,11 @@ Store law: load the `job-store` skill now; obey it end-to-end.
 
 If the first argument is exactly `list`, read
 `./references/flows/flow-job-list.md` now and obey it end-to-end. Preserve all
-remaining arguments. This route is read-only and bypasses every score,
-posting-refresh, and `data/candidate.yaml` guard. It shares the Profile root and
+remaining arguments. This route is read-only and bypasses every score
+and posting-refresh guard. It shares the Profile root and
 store setup above. Do not enter the scoring flow.
 
 Otherwise, resolve `scout/` and every `data/*` path against Profile root (not CWD, not skill dir).
-`data/candidate.yaml` present → stop; migrate via `/job-profile`.
 
 Skill-local files: `./references/**` and `./scripts/*.py` only. Resolve them
 against the directory containing this loaded `SKILL.md`, never the caller's CWD.

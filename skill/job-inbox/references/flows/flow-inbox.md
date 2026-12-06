@@ -31,7 +31,7 @@ Default: `status:` ∈ `applied` | `interview` | `offer`.
 Named company, title, or one or more files → those dossiers only, any status but `dropped`. A skill that chains this one names files the same way; a caller that names none gets the default.
 Named `all` → every parseable dossier except `dropped`.
 
-Per candidate: `company`, `title`, `url`, `status`; Application log bottom-up → latest `applied via` date, every `(account_uid, thread_id, outcome)`, any legacy naked `thread:{id}`. Filename is not an id.
+Per candidate: `company`, `title`, `url`, `status`; Application log bottom-up → latest `applied via` date, every `(account_uid, thread_id, outcome)`. Filename is not an id.
 
 Print `{n} candidates · {default | named | all}`. Zero: `No open applications to match mail against.` and end.
 

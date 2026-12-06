@@ -62,20 +62,17 @@ class DatePostedTests(unittest.TestCase):
     def urls(self, out):
         return sorted(c["url"][-1] for c in out["candidates"])
 
-    def test_bool_map_true_key_is_the_window(self):
-        code, out = self.run_window({"week": True})
+    def test_week_is_the_window(self):
+        code, out = self.run_window("week")
         self.assertEqual(code, 0)
         self.assertEqual(self.urls(out), ["1"])
 
-    def test_bool_map_without_true_key_is_no_bound(self):
-        code, out = self.run_window({"week": False})
-        self.assertEqual(code, 0)
-        self.assertEqual(self.urls(out), ["1", "2"])
-
-    def test_false_is_no_bound(self):
-        code, out = self.run_window(False)
-        self.assertEqual(code, 0)
-        self.assertEqual(self.urls(out), ["1", "2"])
+    def test_bool_map_and_false_are_errors(self):
+        for value in ({"week": True}, False):
+            with self.subTest(value=value):
+                code, out = self.run_window(value)
+                self.assertEqual(code, 1)
+                self.assertIn("collect_error", out)
 
     def test_unknown_string_is_still_an_error(self):
         code, out = self.run_window("fortnight")

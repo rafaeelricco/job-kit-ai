@@ -31,25 +31,23 @@ JOB_FACT_KEYS = (
 )
 POSTING = "## Posting"
 LOG_LINE = re.compile(r"^- \d{4}-\d{2}-\d{2} · (.+) — (\S+)$")
-CLOSERS = ("job-scout", "job-prep", "job-apply", "job-application")
+CLOSERS = ("job-scout", "job-prep", "job-apply")
 
 
-def posting(lines: List[str]) -> Tuple[Optional[str], bool]:
-    """(text, legacy) for the scout-owned body above the ownership marker.
+def posting(lines: List[str]) -> Optional[str]:
+    """The scout-owned body above the ownership marker.
 
-    A current dossier yields its `## Posting` text verbatim. A dossier written
-    before `## Posting` existed (legacy summary or job-apply stub) yields its
-    whole H1-to-marker body and ``legacy=True``, so the matcher still reads
-    text only and knows it is not the full posting.
+    A dossier yields its `## Posting` text verbatim. A job-apply stub
+    (`incomplete: true`, no `## Posting`) yields its whole H1-to-marker body.
     """
     end = lines.index(MARKER) if MARKER in lines else len(lines)
     scout = lines[:end]
     if POSTING in scout:
         text = "\n".join(scout[scout.index(POSTING) + 1:]).strip()
-        return text or None, False
+        return text or None
     h1 = next((i for i, line in enumerate(scout) if line.startswith("# ")), None)
     text = "\n".join(scout[h1 + 1:]).strip() if h1 is not None else ""
-    return text or None, True
+    return text or None
 
 
 def dead_by_log(lines: List[str]) -> bool:
@@ -114,9 +112,8 @@ def select_rows(
                 continue
             if select == "all" and status == "dropped":
                 continue
-        text, legacy = posting(dossier["lines"])
-        dossier["posting"] = text
-        dossier["incomplete"] = legacy or dossier["fields"].get("incomplete") == "true"
+        dossier["posting"] = posting(dossier["lines"])
+        dossier["incomplete"] = dossier["fields"].get("incomplete") == "true"
         dossier["file"] = name
         rows.append(dossier)
     return rows, gaps
@@ -140,7 +137,6 @@ def job_profile(fields: Dict[str, str]) -> Dict[str, Any]:
         "url": fields["url"],
         "company": fields["company"],
         "title": fields["title"],
-        "scout_score": None,  # scout no longer stores a rank score
     }
     for key in GATE_KEYS:
         value = gate(fields, key)

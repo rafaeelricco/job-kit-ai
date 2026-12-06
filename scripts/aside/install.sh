@@ -74,7 +74,7 @@ plan_rows_aside() {
 }
 
 # install_aside — apply the Aside channel. No plan.
-# Args: none. Side effects: mkdir, copy trees, remove kit-owned legacy paths.
+# Args: none. Side effects: mkdir, copy trees.
 install_aside() {
   local repo="${REPO_ROOT}"
   (
@@ -87,7 +87,6 @@ install_aside() {
       exit 1
     fi
     install_skills_into "${dest_root}" "${repo}" "${FORCE}" || exit 1
-    remove_legacy_user_skills "${repo}" "${dest_root}" "${SKILL_NAMES}" || exit 1
   )
 }
 

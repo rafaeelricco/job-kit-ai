@@ -490,10 +490,6 @@ def _company_work(connection: sqlite3.Connection, document: Any, markets: list[s
     return result
 
 
-def _task_public(task: dict[str, Any]) -> dict[str, Any]:
-    return {key: task[key] for key in ("id", "kind", "url", "markets", "origins") if key in task}
-
-
 def _awaiting_overlap(connection: sqlite3.Connection, task: dict[str, Any]) -> bool:
     rows = connection.execute("SELECT markets_json,origins_json FROM tasks WHERE kind=? AND url=? AND state='awaiting_publication'",
                               (task["kind"], task["url"])).fetchall()

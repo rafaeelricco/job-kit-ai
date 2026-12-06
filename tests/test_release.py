@@ -406,7 +406,7 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.assertFalse((f.package / ".git").exists())
             installed = f.agents / "job-match"
             self.assertEqual(installed.resolve(), (f.physical / "skill/job-match").resolve())
-            self.assertEqual(len(list(f.agents.iterdir())), 10)
+            self.assertEqual(len(list(f.agents.iterdir())), 9)
             review = f.agents / "job-resume-review"
             self.assertEqual(review.resolve(), (f.physical / "skill/job-resume-review").resolve())
             for resource in ("SKILL.md", "references/rubric.md", "references/report.md", "references/research.md",
@@ -425,46 +425,23 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.assertTrue(f.package.is_dir())
         self.each_shell(scenario)
 
-    def test_upgrade_removes_retired_skill_and_preserves_alias_and_foreign_entries(self):
+    def test_upgrade_preserves_foreign_entries(self):
         def scenario(f):
             self.success(f.run("agents"))
             self.success(f.run("aside"))
-
-            # Model the old release's profile-root link and marked Aside copy.
-            old_source = f.package / "skill" / "job-profile-root"
-            old_source.mkdir(parents=True, exist_ok=True)
-            (old_source / "SKILL.md").write_text("old profile-root skill\n", encoding="utf-8")
-            old_link = f.agents / "job-profile-root"
-            if os.name == "nt":
-                subprocess.run(["cmd", "/c", "mklink", "/J", str(old_link), str(old_source)],
-                               check=True, capture_output=True)
-            else:
-                old_link.symlink_to(old_source, target_is_directory=True)
-
-            old_copy = f.aside / "job-profile-root"
-            old_copy.mkdir()
-            (old_copy / "SKILL.md").write_text("old profile-root skill\n", encoding="utf-8")
-            (old_copy / ".job-kit").write_text(shell_path(old_source, f.kind) + "\n", encoding="utf-8")
-
-            self.success(f.run("fetch", version="v1.0.1"))
-            self.assertTrue(os.path.lexists(old_link), "old link should survive fetch until cleanup")
-            self.assertIn("Retired", (old_link / "SKILL.md").read_text(encoding="utf-8"))
-
             self.success(f.run("agents", version="v1.0.1"))
             self.success(f.run("aside", version="v1.0.1"))
-            self.assertFalse(os.path.lexists(old_link))
-            self.assertFalse(old_copy.exists())
             for root in (f.agents, f.aside):
-                self.assertTrue((root / "job-list" / "SKILL.md").is_file())
+                self.assertTrue((root / "job-match" / "SKILL.md").is_file())
         self.each_shell(scenario)
 
         def foreign_scenario(f):
             self.success(f.run("agents"))
             self.success(f.run("aside"))
-            foreign_agent = f.agents / "job-profile-root"
+            foreign_agent = f.agents / "foreign-skill"
             foreign_agent.mkdir()
             (foreign_agent / "keep.txt").write_text("agent-owned\n", encoding="utf-8")
-            foreign_aside = f.aside / "job-profile-root"
+            foreign_aside = f.aside / "foreign-skill"
             foreign_aside.mkdir()
             (foreign_aside / "keep.txt").write_text("aside-owned\n", encoding="utf-8")
 
@@ -473,31 +450,6 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.assertEqual((foreign_agent / "keep.txt").read_text(encoding="utf-8"), "agent-owned\n")
             self.assertEqual((foreign_aside / "keep.txt").read_text(encoding="utf-8"), "aside-owned\n")
         self.each_shell(foreign_scenario)
-
-    def test_previously_installed_remote_accepts_bundle_without_retired_skill(self):
-        def scenario(f):
-            self.success(f.run("fetch"))
-            # Model a remote installer from a release that still required the
-            # retired skill, then upgrade through it. Run it from outside the
-            # cache: Windows cannot move a directory holding the running script.
-            name = "remote.sh" if f.kind == "bash" else "remote.ps1"
-            old_kit = f.root / "old installer"
-            installer = old_kit / "scripts" / name
-            installer.parent.mkdir(parents=True)
-            text = (f.package / "scripts" / name).read_bytes().decode("utf-8")
-            newline = "\r\n" if "\r\n" in text else "\n"
-            anchor, old = (("skill/job-store/SKILL.md", "skill/job-profile-root/SKILL.md")
-                           if f.kind == "bash" else
-                           ("  'skill\\job-store\\SKILL.md',", "  'skill\\job-profile-root\\SKILL.md',"))
-            anchor += newline
-            self.assertEqual(text.count(anchor), 1)
-            installer.write_bytes(text.replace(anchor, old + newline + anchor).encode("utf-8"))
-            self.success(f.run("agents", version="v1.0.1", source=old_kit))
-            self.assertEqual((f.package / "VERSION").read_text(encoding="utf-8"), "v1.0.1\n")
-            self.assertTrue((f.package / "skill/job-profile-root/SKILL.md").is_file())
-            self.assertFalse(os.path.lexists(f.agents / "job-profile-root"))
-            self.assertTrue((f.agents / "job-profile" / "SKILL.md").is_file())
-        self.each_shell(scenario)
 
     def test_latest_resolves_once_and_pin_skips_pointer(self):
         def scenario(f):
@@ -517,25 +469,6 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.assertEqual(list(f.agents.iterdir()), [])
         self.each_shell(scenario)
 
-    def test_legacy_migration_retains_edits_and_git_metadata(self):
-        def scenario(f):
-            self.success(f.run("agents"))
-            (f.package / "VERSION").unlink()
-            (f.package / ".git").mkdir()
-            (f.package / ".git/HEAD").write_text("ref: refs/heads/main\n")
-            (f.package / "local-notes.txt").write_text("keep me")
-            (f.package / "skill/job-match/SKILL.md").write_text("local edit")
-            self.success(f.run("agents", version="v1.0.1"))
-            backups = f.backups()
-            self.assertEqual(len(backups), 1)
-            self.assertEqual((backups[0] / "local-notes.txt").read_text(), "keep me")
-            self.assertEqual((backups[0] / "skill/job-match/SKILL.md").read_text(), "local edit")
-            self.assertTrue((backups[0] / ".git/HEAD").is_file())
-            self.assertFalse((f.package / ".git").exists())
-            self.success(f.run("uninstall", "agents"))
-            self.assertTrue(backups[0].is_dir())
-        self.each_shell(scenario)
-
     def test_upgrade_from_older_bundle_layout_discards_backup(self):
         def scenario(f):
             self.success(f.run("fetch"))
@@ -546,19 +479,32 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.assertEqual((f.package / "VERSION").read_text(), "v1.0.1\n")
             self.assertTrue((f.package / "skill/job-company-scout/SKILL.md").is_file())
             self.assertEqual(f.backups(), [])
-            self.assertNotIn("legacy", result.stdout + result.stderr)
         self.each_shell(scenario)
 
-    def test_source_archive_migration_preserves_cache_alias(self):
+    def test_bundle_upgrade_preserves_cache_alias(self):
         def scenario(f):
             self.success(f.run("fetch"))
-            (f.package / "VERSION").unlink()
-            (f.package / "notes.txt").write_text("legacy archive")
             f.make_alias()
             self.success(f.run("fetch", version="v1.0.1"))
             self.assertEqual(f.package.resolve(), f.physical.resolve())
             self.assertEqual((f.physical / "VERSION").read_text(), "v1.0.1\n")
-            self.assertEqual((f.backups()[0] / "notes.txt").read_text(), "legacy archive")
+            self.assertEqual(f.backups(), [])
+        self.each_shell(scenario)
+
+    def test_cache_without_release_version_is_refused(self):
+        def scenario(f):
+            self.success(f.run("fetch"))
+            (f.package / "VERSION").unlink()
+            (f.package / "notes.txt").write_text("source archive")
+            self.assertNotEqual(f.run("fetch", version="v1.0.1").returncode, 0)
+            self.assertEqual((f.package / "notes.txt").read_text(), "source archive")
+            self.assertFalse((f.package / "VERSION").exists())
+            self.assertEqual(f.backups(), [])
+            (f.package / "VERSION").write_text("v1.0.0\n")
+            (f.package / ".git").mkdir()
+            self.assertNotEqual(f.run("fetch", version="v1.0.1").returncode, 0)
+            self.assertTrue((f.package / ".git").is_dir())
+            self.assertEqual((f.package / "VERSION").read_text(), "v1.0.0\n")
         self.each_shell(scenario)
 
     def test_invalid_inputs_leave_installed_package_unchanged(self):

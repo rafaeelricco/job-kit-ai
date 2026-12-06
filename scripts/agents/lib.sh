@@ -4,13 +4,13 @@
 
 # Skill folder names under skill/ for coding agents.
 CORE_SKILL_NAMES="job-store"
-SKILL_NAMES="job-company-scout job-profile job-list job-match job-stories job-inbox job-humanize job-resume-refine job-resume-review ${CORE_SKILL_NAMES}"
+SKILL_NAMES="job-company-scout job-profile job-match job-stories job-inbox job-humanize job-resume-refine job-resume-review ${CORE_SKILL_NAMES}"
 # Browser-channel skills: same agent homes, installed only by the `browser-use`
 # target, which needs the browser-use CLI to drive a real browser.
 BROWSER_SKILL_NAMES="job-scout job-apply job-prep"
 # Extra names `install browser-use` links beside BROWSER_SKILL_NAMES.
 # Uninstall preserves dependencies used by agents while that channel remains.
-BROWSER_SHARED_DEPS="job-company-scout job-match job-list job-profile job-resume-refine job-humanize captcha-solver ${CORE_SKILL_NAMES}"
+BROWSER_SHARED_DEPS="job-company-scout job-match job-profile job-resume-refine job-humanize captcha-solver ${CORE_SKILL_NAMES}"
 
 # agents_names_for_root ROOT REPO
 # Prints SKILL_NAMES, omitting BROWSER_SHARED_DEPS when ROOT still has a
@@ -31,20 +31,14 @@ agents_names_for_root() {
   done
   printf '%s\n' "${SKILL_NAMES}"
 }
-# Prior basenames the browser target may remove. In a combined agents/browser
-# uninstall, job-profile-root is assigned to the agents legacy sweep.
-BROWSER_LEGACY_SKILL_NAMES="job-resume job-profile-root"
 # Every basename this channel may own under an agent home. Removal and the
 # cache-purge survivor scan use the union, so an agents uninstall reaches
 # browser-channel links no matter which target installed them.
 ALL_SKILL_NAMES="${SKILL_NAMES} ${BROWSER_SKILL_NAMES} ${BROWSER_SHARED_DEPS}"
-# Prior basenames for this channel; install/uninstall may remove orphans.
-# Predicates use is_kit_skill_link (readlink == REPO/skill/NAME); source dir need not exist.
-LEGACY_SKILL_NAMES="profile-init job-profile-config job-tracker job-resume job-profile-init job-profile-me job-pitch job-captcha-solver job-profile-root"
 
 # AGENT_TARGETS — space-separated ids. Dest map matches personal dotfiles:
 #   claude → $HOME/.claude/skills   (parent $HOME/.claude)
-#   codex  → $HOME/.agents/skills   (parent $HOME/.agents; not ~/.codex/skills)
+#   codex  → $HOME/.agents/skills   (parent $HOME/.agents)
 #   grok   → $HOME/.grok/skills     (parent $HOME/.grok)
 #   hermes → $HOME/.hermes/skills   (parent $HOME/.hermes)
 AGENT_TARGETS="claude codex grok hermes"
@@ -176,38 +170,6 @@ is_kit_skill_link() {
   [ "${current}" = "${expected}" ]
 }
 
-# Include cleanup in the install plan even when all active links are current.
-plan_rows_legacy_agent_skills() {
-  local root="$1" repo="$2" name dest
-  for name in ${LEGACY_SKILL_NAMES}; do
-    dest="$(skill_dest "${root}" "${name}")"
-    if is_kit_skill_link "${dest}" "${repo}" "${name}"; then
-      printf 'I%sremove legacy link%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest}"
-    fi
-  done
-}
-
-# unlink_legacy_skills DEST_ROOT REPO
-# Removes DEST_ROOT/<legacy> only when it is a symlink to REPO/skill/<legacy>.
-# Source dir need not exist (post-rename orphans). Prints status lines.
-# Side effects: may rm -f legacy kit links. Does not touch foreign paths.
-unlink_legacy_skills() {
-  local dest_root="$1" repo="$2" name dest
-  for name in ${LEGACY_SKILL_NAMES}; do
-    dest="$(skill_dest "${dest_root}" "${name}")"
-    if [ ! -e "${dest}" ] && [ ! -L "${dest}" ]; then
-      continue
-    fi
-    if is_kit_skill_link "${dest}" "${repo}" "${name}"; then
-      rm -f "${dest}" || {
-        echo "error: failed to remove legacy link: ${dest}" >&2
-        return 1
-      }
-      echo "removed legacy: ${dest}"
-    fi
-  done
-}
-
 # ensure_skills_dir DEST_ROOT [HINT]
 # Creates DEST_ROOT only if its parent already exists (agent home already set up).
 # Side effects: may mkdir DEST_ROOT. Returns 1 if parent is missing.
@@ -233,8 +195,7 @@ ensure_skills_dir() {
 }
 
 # install_skills_into DEST_ROOT REPO FORCE [NAMES]
-# Links every NAMES entry (default SKILL_NAMES) into DEST_ROOT; then unlinks
-# legacy names there.
+# Links every NAMES entry (default SKILL_NAMES) into DEST_ROOT.
 install_skills_into() {
   local dest_root="$1" repo="$2" force="$3" names="${4:-${SKILL_NAMES}}" name source dest
   ensure_skills_dir "${dest_root}" || return 1
@@ -243,37 +204,17 @@ install_skills_into() {
     dest="$(skill_dest "${dest_root}" "${name}")"
     link_skill "${source}" "${dest}" "${force}" || return 1
   done
-  unlink_legacy_skills "${dest_root}" "${repo}" || return 1
 }
 
 # uninstall_skills_from DEST_ROOT REPO [NAMES]
-# Removes kit-owned legacy + NAMES links (default SKILL_NAMES) under DEST_ROOT.
+# Removes kit-owned NAMES links (default SKILL_NAMES) under DEST_ROOT.
 # NAMES is never the union: each target removes only what its own plan printed,
 # so `all` cannot list one path under two targets.
 uninstall_skills_from() {
   local dest_root="$1" repo="$2" names="${3:-${SKILL_NAMES}}" name dest
-  unlink_legacy_skills "${dest_root}" "${repo}" || return 1
   for name in ${names}; do
     dest="$(skill_dest "${dest_root}" "${name}")"
     unlink_skill "${dest}" "${repo}" "${name}"
-  done
-}
-
-# remove_legacy_codex_skills_dir REPO
-# Best-effort: drop kit-owned job-profile-init (and profile-init) under
-# ~/.codex/skills — wrong path from older docs; never touches foreign files.
-remove_legacy_codex_skills_dir() {
-  local repo="$1" legacy_root="${HOME}/.codex/skills" name dest
-  [ -d "${legacy_root}" ] || [ -L "${legacy_root}" ] || return 0
-  for name in ${ALL_SKILL_NAMES} ${LEGACY_SKILL_NAMES}; do
-    dest="$(skill_dest "${legacy_root}" "${name}")"
-    if is_kit_skill_link "${dest}" "${repo}" "${name}"; then
-      rm -f "${dest}" || {
-        echo "error: failed to remove legacy Codex path: ${dest}" >&2
-        return 1
-      }
-      echo "removed legacy Codex path: ${dest}"
-    fi
   done
 }
 
@@ -351,32 +292,6 @@ unlink_skill() {
   fi
   if ! is_kit_skill_link "${dest}" "${repo}" "${name}"; then
     echo "skipped (not kit link): ${dest}"
-    return 0
-  fi
-  rm -f "${dest}" || {
-    echo "error: failed to remove: ${dest}" >&2
-    return 1
-  }
-  echo "removed: ${dest}"
-}
-
-# Legacy: the kit no longer installs this agent; uninstall still removes a marked copy.
-WORKER_AGENT_MARKER="# job-kit: managed copy"
-
-# worker_agent_dest — the Claude Code agent file path.
-worker_agent_dest() { printf '%s\n' "${HOME}/.claude/agents/job-kit-worker.md"; }
-
-# unlink_worker_agent — remove the copy only when it carries WORKER_AGENT_MARKER.
-# Side effects: may rm -f. Prints removed/skipped.
-unlink_worker_agent() {
-  local dest
-  dest="$(worker_agent_dest)"
-  if [ ! -e "${dest}" ] && [ ! -L "${dest}" ]; then
-    echo "skipped (missing): ${dest}"
-    return 0
-  fi
-  if [ ! -f "${dest}" ] || [ -L "${dest}" ] || ! grep -qF -- "${WORKER_AGENT_MARKER}" "${dest}"; then
-    echo "skipped (not kit copy): ${dest}"
     return 0
   fi
   rm -f "${dest}" || {

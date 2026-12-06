@@ -281,7 +281,6 @@ FUZZ_PATTERN: str = "test_fuzz.py"
 #   score.py                78.7%*    75%
 #   scaffold_guidance.py    90.9%     90%
 #   validate_guidance.py    72.2%     70%
-#   check_parse.py          54.5%     50%
 #   typesafe_match.py       63.1%     60%
 #
 # * score.py's 78.7% was measured on the retired 0-100 scorer. The fit-level
@@ -296,7 +295,6 @@ FLOORS: Dict[str, float] = {
     "score": 0.75,
     "scaffold_guidance": 0.90,
     "validate_guidance": 0.70,
-    "check_parse": 0.50,
     "typesafe_match": 0.60,
 }
 

@@ -46,8 +46,8 @@ Show source-derived values and template defaults as proposals. Every field needs
 explicit `confirm`, `edit`, or `skip`; silence is re-asked. Typed defaults need
 explicit `keep`.
 Template bool maps (`work_model`, `job_types`) and `date_posted` are convenience
-shells, not facts — require `keep` or `edit`; on `skip` write empty/`false`,
-never retain shipped trues.
+shells, not facts — require `keep` or `edit`; on `skip` write `false` flags and
+`date_posted: ""`, never retain shipped trues.
 Never infer legal authorization or language levels.
 Ask for countries, beyond citizenships, where the user holds a work visa, work
 permit, or permanent residence; write them as `basics.permits`.

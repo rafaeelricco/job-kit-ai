@@ -72,7 +72,6 @@ Extractor output. Unknown → `null` or `[]`. Copy printed tokens only.
   "url": "",
   "company": "",
   "title": "",
-  "scout_score": null,
   "seniority": null,
   "work_model": null,
   "location": null,
@@ -90,7 +89,7 @@ Extractor output. Unknown → `null` or `[]`. Copy printed tokens only.
 }
 ```
 
-Store excerpts arrive with `first_seen`, `posting` (the dossier's `## Posting` text), `incomplete`, and a `job` holding `url` / `company` / `title`, `eligibility` / `eligibility_evidence`, and `scout_score: null`, copied by `job-store/scripts/slice_store.py` (`—` → `null`). Every other key is extracted from `posting`. Human-language names printed as required → `languages_required` as `{name, level}` (`level` null when unprinted); "advantage" / nice-to-have → `languages_preferred` the same way. Programming languages stay in `required_skills`. Other `preferred_skills` / `domain` only when printed. `quotes` maps each `required_skills` / `preferred_skills` term to its posting sentence per `./references/workers/worker-extract.md`. `first_seen` stays on the excerpt for **order**; it is not a JobProfile key.
+Store excerpts arrive with `first_seen`, `posting` (the dossier's `## Posting` text), `incomplete`, and a `job` holding `url` / `company` / `title` and `eligibility` / `eligibility_evidence`, copied by `job-store/scripts/slice_store.py` (`—` → `null`). Every other key is extracted from `posting`. Human-language names printed as required → `languages_required` as `{name, level}` (`level` null when unprinted); "advantage" / nice-to-have → `languages_preferred` the same way. Programming languages stay in `required_skills`. Other `preferred_skills` / `domain` only when printed. `quotes` maps each `required_skills` / `preferred_skills` term to its posting sentence per `./references/workers/worker-extract.md`. `first_seen` stays on the excerpt for **order**; it is not a JobProfile key.
 
 ## MatchResult
 

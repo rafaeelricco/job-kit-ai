@@ -30,9 +30,6 @@ the returned country and regions as
 `constraints.residence`; do not show country codes. Missing or unresolved
 residence stays unknown, and a missing country is a Gap; direct the operator
 to `/job-profile continue fill basics.country`.
-If deprecated region configuration is present,
-report that `/job-profile` must run the confirmed migration in `flow-mutate.md`;
-do not enter the mutation flow here.
 
 ## Blocks
 

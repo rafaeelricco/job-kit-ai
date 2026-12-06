@@ -70,7 +70,6 @@ function Install-Aside {
     Write-KitDie "Aside skills parent missing: $parent`n  Install Aside Browser and sign in first (expected under ~/.aside)."
   }
   Install-AsideSkillsInto $destRoot $script:RepoRoot $script:Force
-  Remove-AsideLegacyUserSkills $script:RepoRoot $destRoot $script:AsideSkillNames
 }
 
 function Invoke-AsidePlan {

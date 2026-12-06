@@ -128,7 +128,7 @@ render_plan() {
 
     if [ "${k}" = I ] && [ -n "${leaf}" ]; then
       case "${lab}" in
-        "link"|"relink"|"copy"|"copy (refresh)"|"install driver"|"remove legacy link")
+        "link"|"relink"|"copy"|"copy (refresh)"|"install driver")
           printf '  %-16s %s\n' "${lab}" "${leaf}"
           return 0
           ;;

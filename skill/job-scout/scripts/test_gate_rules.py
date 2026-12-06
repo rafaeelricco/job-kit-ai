@@ -21,14 +21,11 @@ class Window(unittest.TestCase):
         self.assertEqual([window(w) for w in ("24_hours", "week", "month")], [1, 7, 31])
 
     def test_window_no_bound(self):
-        for value in ("all_time", "", False, None, {}, {"week": False}):
+        for value in ("all_time", "", None):
             self.assertIsNone(window(value), value)
 
-    def test_window_legacy_bool_map_reads_its_true_key(self):
-        self.assertEqual(window({"24_hours": False, "month": True}), 31)
-
     def test_window_unknown_value_is_an_error(self):
-        for value in ("year", 7, ["week"]):
+        for value in ("year", 7, ["week"], False, {}, {"month": True}):
             with self.assertRaises(ValueError):
                 window(value)
 
