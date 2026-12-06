@@ -112,7 +112,7 @@ class AshbyCollectTests(unittest.TestCase):
         self.assertEqual((facts["work_model"], facts["workplace_type"], facts["is_remote"]), ("Hybrid", "Hybrid", True))
         self.assertEqual(facts["locations"], [candidate["location"], "Lisbon"])
         self.assertEqual((facts["employment_type"], facts["compensation"], facts["apply_url"]),
-                         ("FullTime", "$150K – $180K", "https://jobs.ashbyhq.com/acme/1/application"))
+                         ("FullTime", "$150K – $180K", "https://jobs.ashbyhq.com/acme/1"))
         self.assertEqual(out["slugs"], [{
             "company_id": "acme", "name": "Acme", "slug": "acme",
             "board_url": "https://jobs.ashbyhq.com/acme", "status": "ok", "error": "",
@@ -296,6 +296,24 @@ class AshbyCollectTests(unittest.TestCase):
             self.assertNotIn("posting", row["api_facts"])
             self.assertEqual(row["api_facts"]["jd_date"], "2026-10-21")
         self.assertEqual([row["status"] for row in result["slugs"]], ["ok", "ok", "failed"])
+
+    def test_a_write_failure_removes_the_partial_output(self):
+        body = (200, json.dumps({"jobs": [job(descriptionPlain="One"), job(job_id="2", descriptionPlain="Two")]}), None)
+        real_open = open
+
+        def failing_open(path, *args, **kwargs):
+            if str(path).endswith("0002.txt"):
+                raise OSError(28, "No space left on device")
+            return real_open(path, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as parent, \
+                mock.patch.object(collect_module, "http_fetch", lambda url: body), \
+                mock.patch.object(collect_module, "open", failing_open, create=True):
+            code, out = collect_module.run(dict(self.payload(), output=os.path.join(parent, "run")))
+            self.assertEqual(os.listdir(parent), [])
+
+        self.assertEqual(code, 1)
+        self.assertIn("cannot write output", out["collect_error"])
 
     def test_output_path_is_checked_before_any_request(self):
         def fetch(url):

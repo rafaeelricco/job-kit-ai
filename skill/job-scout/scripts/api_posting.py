@@ -16,15 +16,21 @@ links and section order.
    "countries": [str, ...],
    "employment_type": str | "—",
    "compensation": str | "—",
-   "apply_url": "https://…" | "—"}
+   "apply_url": "https://…" | "—"}   normalized per `job-store/scripts/normalize_url.py`
 Every string is one line with collapsed whitespace, except `posting`.
 """
 
 import html
+import math
+import os
 import re
+import sys
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import List, Optional
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-store", "scripts"))
+from normalize_url import normalize  # noqa: E402  one home for the URL normalize rules
 
 UNKNOWN = "—"
 ATS = ("ashby", "greenhouse", "lever")
@@ -192,7 +198,7 @@ def employment_type(ats: str, job: dict) -> str:
 
 
 def _amount(value: object) -> str:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         return ""
     return str(int(value)) if value == int(value) else str(value)
 
@@ -216,7 +222,13 @@ def compensation(ats: str, job: dict) -> str:
 
 def apply_url(ats: str, job: dict) -> str:
     value = job.get("applyUrl") if ats in ("ashby", "lever") else None
-    return value if isinstance(value, str) and re.fullmatch(r"https?://\S+", value) else UNKNOWN
+    if not isinstance(value, str) or not re.fullmatch(r"https?://\S+", value):
+        return UNKNOWN
+    try:
+        # Store identity form: no tracker, no fragment, no apply-step suffix.
+        return normalize(value)
+    except ValueError:
+        return UNKNOWN
 
 
 def facts(ats: str, job: dict) -> dict:

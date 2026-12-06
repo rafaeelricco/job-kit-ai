@@ -41,6 +41,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import urllib.error
@@ -611,6 +612,7 @@ def run(payload: object) -> Tuple[int, Dict[str, object]]:
         try:
             result = write_output(output, result)
         except OSError as error:
+            shutil.rmtree(output, ignore_errors=True)  # a failed run leaves nothing behind
             return 1, {"collect_error": "cannot write output: {0}".format(error)}
     return code, result
 

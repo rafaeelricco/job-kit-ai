@@ -113,7 +113,7 @@ class Facts(unittest.TestCase):
             "workplace_type": "Hybrid", "is_remote": True,
             "locations": ["Berlin", "Lisbon", "Remote - EMEA"], "countries": ["Germany", "Portugal"],
             "employment_type": "FullTime", "compensation": "€90K – €120K • Offers Equity",
-            "apply_url": "https://jobs.ashbyhq.com/acme/1/application",
+            "apply_url": "https://jobs.ashbyhq.com/acme/1",
         })
 
     def test_greenhouse_facts(self):
@@ -128,7 +128,7 @@ class Facts(unittest.TestCase):
             "posting": "Opening.\n\n### Requirements\n- Python", "jd_date": "2026-10-20", "work_model": "Remote",
             "workplace_type": "remote", "is_remote": None, "locations": ["São Paulo", "Remote - Brazil"],
             "countries": ["BR"], "employment_type": "Full-time",
-            "compensation": "100000–150000 USD per-year-salary", "apply_url": "https://jobs.lever.co/acme/1/apply",
+            "compensation": "100000–150000 USD per-year-salary", "apply_url": "https://jobs.lever.co/acme/1",
         })
 
     def test_empty_description_is_a_null_posting_beside_the_other_facts(self):
@@ -148,6 +148,20 @@ class Facts(unittest.TestCase):
         lever = dict(LEVER_JOB, categories={"location": "Lima"}, salaryDescriptionPlain="Up to\n$150k  + bonus")
         self.assertEqual((facts("lever", lever)["locations"], facts("lever", lever)["compensation"]),
                          (["Lima"], "Up to $150k + bonus"))
+
+    def test_apply_url_is_normalized_like_a_stored_url(self):
+        ashby = dict(ASHBY_JOB, applyUrl="https://Jobs.AshbyHQ.com/acme/1/application?utm_source=x&b=2#form")
+        self.assertEqual(facts("ashby", ashby)["apply_url"], "https://jobs.ashbyhq.com/acme/1?b=2")
+        elsewhere = dict(LEVER_JOB, applyUrl="https://careers.acme.test/apply/1/?gh_src=y")
+        self.assertEqual(facts("lever", elsewhere)["apply_url"], "https://careers.acme.test/apply/1")
+        self.assertEqual(facts("ashby", dict(ASHBY_JOB, applyUrl="https://[bad/1"))["apply_url"], "—")
+
+    def test_non_finite_pay_is_unknown(self):
+        for low, high in ((float("inf"), 5), (1, float("nan")), (float("-inf"), float("inf")), (True, 5)):
+            job = dict(LEVER_JOB, salaryRange={"min": low, "max": high, "currency": "USD"})
+            self.assertEqual(facts("lever", job)["compensation"], "—")
+        self.assertEqual(facts("lever", dict(LEVER_JOB, salaryRange={"min": 50.5, "max": 60}))["compensation"],
+                         "50.5–60")
 
     def test_apply_url_is_http_or_unknown(self):
         for value in ("mailto:jobs@acme.test", "https://acme.test/a b", "", None, 7):
