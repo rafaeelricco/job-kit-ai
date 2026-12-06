@@ -16,7 +16,8 @@ stdin {
 model's reading of whether the variant prints a process count (PRs, commits, lines).
 `spelled_numbers` (variant or base bullet) lists numbers printed in words, as digits
 ("three" -> "3"); write `verified_numbers` entries in digits too.
-A number is a digit run not glued to a preceding letter, so "S3" is a name, not a number.
+A number is a digit run not glued to a preceding letter, so "S3", "P99", and "ES2015"
+are names, not numbers.
 A `never_say` phrase hits when it starts a word, case-folded ("rockstar" hits
 "rockstars", "AI" misses "maintained"). Term hits use the evaluator's whole-word rule.
 
@@ -35,7 +36,7 @@ import sys
 
 from evaluate_pdf import _term_matches, _term_normalize
 
-NUMBER_RE = re.compile(r"(?<![A-Za-z])\d+(?:[.,]\d+)*")
+NUMBER_RE = re.compile(r"(?<![A-Za-z0-9])\d+(?:[.,]\d+)*")
 
 
 def _fold(text):

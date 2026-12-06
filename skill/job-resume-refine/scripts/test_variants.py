@@ -66,6 +66,9 @@ class VariantTests(unittest.TestCase):
     def test_digits_inside_names_are_not_numbers_but_spelled_numbers_are(self):
         s3 = variant(visible="Built the billing portal in React on AWS S3 for 40 merchants.")
         self.assertEqual(run([s3])[0][0]["variant"], 0)
+        for name in ("P99", "ES2015", "H264"):
+            glued = variant(visible="Built the billing portal in React with {} for 40 merchants.".format(name))
+            self.assertEqual(run([glued])[0], [{"block_id": "acme-1", "variant": 0}], name)
         words = dict(variant(visible="Built the billing portal in React for three teams and 40 merchants."),
                      spelled_numbers=["3"])
         self.assertEqual(run([words])[2][0]["reason"], "unverified_number")
