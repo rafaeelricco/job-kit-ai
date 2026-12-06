@@ -9,11 +9,10 @@ Use `./references/schemas/schema-state.md` for the output schema.
 ## Deltas
 
 1. Open only the files the brief names; run no script, write no file. Those excerpts and the JobProfile schema are the whole evidence set.
-2. For each excerpt emit one JobProfile. A dossier excerpt carries `job` with
-   identity and the stored `eligibility` / `eligibility_evidence`: keep those,
-   and build every other JobProfile key from its `posting`, exactly as for a
-   supplied posting body. A posting body (with structured facts if supplied):
-   build only JobProfile keys. Use the full text for requirements — the title,
+2. For each excerpt emit one JobProfile. Keep a dossier excerpt's `job` identity
+   and stored `eligibility` / `eligibility_evidence`; build every other key from
+   its `posting`, as for a supplied posting body. A posting body (with structured facts if
+   supplied): build only JobProfile keys. Use the full text for requirements — the title,
    every requirements and qualifications list, and the stack named anywhere in
    the body. Omit compensation terms from skill, language, and domain fields.
    Facts `—` or unprinted → `null` / `[]`. `incomplete: true` means the text is

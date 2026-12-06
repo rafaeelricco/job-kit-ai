@@ -6,22 +6,12 @@ argument-hint: "list [all | status-board | <dossier>] | [all | <dossier>] [--exc
 
 # Job match
 
-Main is the orchestrator.
+Resolve Profile root per `job-profile/references/flows/flow-resolve-root.md`, then load the `job-store` skill.
+`scout/` and every `data/*` path resolve against Profile root, not CWD or the skill dir.
+Skill-local files: `./references/**` and `./scripts/*.py` only, resolved against this `SKILL.md`'s directory, never the caller's CWD.
 
-Profile root: read `job-profile/references/flows/flow-resolve-root.md` now; obey it end-to-end.
-
-Store law: load the `job-store` skill now; obey it end-to-end.
-
-If the first argument is exactly `list`, read
-`./references/flows/flow-job-list.md` now and obey it end-to-end. Preserve all
-remaining arguments. This route is read-only and bypasses every score
-and posting-refresh guard. It shares the Profile root and
-store setup above. Do not enter the scoring flow.
-
-Otherwise, resolve `scout/` and every `data/*` path against Profile root (not CWD, not skill dir).
-
-Skill-local files: `./references/**` and `./scripts/*.py` only. Resolve them
-against the directory containing this loaded `SKILL.md`, never the caller's CWD.
+First argument exactly `list` → read `./references/flows/flow-job-list.md` with the remaining arguments.
+That route is read-only: it never scores or refreshes a posting, and never enters the scoring flow.
 
 Read `./references/flows/flow-match.md` now.
 Load each additional reference only when that flow names it.
