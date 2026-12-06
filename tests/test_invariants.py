@@ -631,8 +631,17 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("carry it through match but never persist it", search)
         self.assertIn("preserve `board_api_branch: true`", search)
         self.assertIn("complete api jd", extract)
-        # Per-ATS body fields live in skill/job-scout/scripts/test_api_posting.py.
-        self.assertIn("run `./scripts/api_posting.py`", extract)
+        # Per-ATS field names live in skill/job-scout/scripts/test_api_posting.py.
+        self.assertIn("when `api_facts` is present", extract)
+        self.assertIn("run no script per candidate and never look for a raw job object", extract)
+        self.assertIn("if `posting_file` is `null`", extract)
+        self.assertIn("join the labels with `; ` for the `location` cell", extract)
+        self.assertIn('"output": <absolute path of a new run-scoped temp directory outside profile root>', search)
+        self.assertIn("remove the directory before this run ends", search)
+        self.assertIn("the raw job object is not in the output", search)
+        for flow in (search, extract):
+            self.assertNotIn("api_evidence.job", flow)
+            self.assertNotIn('"job":', flow)
         self.assertIn("board-listing browser fallback", extract)
         self.assertIn("missing optional api date, pay, or geography", extract)
         self.assertIn("does not trigger browser fallback", extract)

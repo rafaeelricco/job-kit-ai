@@ -22,9 +22,17 @@ or {"collect_error": "..."} with exit 1. A failed slug or list is reported, neve
 Boards branch (`boards` key present; ashby, greenhouse, lever): stdin swaps `slugs` for
 "boards": [{"company_id", "name", "url", "enabled"?}, ...]. `lists` rows follow the pack rows unless
 their tenant is already a pack row, enabled or disabled. Each candidate adds
-"api_evidence": {"request_url", "board_url", "job": <raw item>}; each `slugs` report adds
+"api_evidence": {"request_url", "board_url"} and "api_facts": the `api_posting.py` `facts` of its job
+(posting body, jd_date, work_model, places, …); each `slugs` report adds
 "company_id", "name", "board_url", "http_status". A bad board root or a malformed job fails that board alone;
 an untitled job is skipped.
+
+"output" (optional, either branch): an absolute path of a directory that does not exist yet, in an
+existing parent. A successful run creates it and writes `result.json` (the stdout shape above) and, for
+each candidate with a posting body, `postings/NNNN.txt`; that candidate's `api_facts.posting` is replaced
+by "posting_file": <absolute path>, or null when the API gave no body. stdout is then
+{"output", "result": <result.json path>, "candidates": <count>, "slugs": <count>,
+ "failed": [<each `slugs` report whose status is failed>], "lists": [...]}.
 """
 
 import csv
@@ -33,6 +41,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import urllib.error
@@ -45,6 +54,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-store", "scripts"))
 from roles import constraints_error, level_allowed, role_match  # noqa: E402
 from gate_rules import window  # noqa: E402  one home for the date_posted window
+from api_posting import facts  # noqa: E402  one home for each ATS's job field names
 
 WORKERS = 4  # concurrent GETs to the route host; pacing, not a coverage limit
 ATTEMPTS = 5
@@ -437,8 +447,9 @@ def scan_board(board: dict, route: dict, spec: dict, positions: List[str], senio
         if candidate is not None:
             candidate.update(slug=board["slug"], company=board["name"])
             candidate["api_evidence"] = {
-                "request_url": board["request_url"], "board_url": board["board_url"], "job": item,
+                "request_url": board["request_url"], "board_url": board["board_url"],
             }
+            candidate["api_facts"] = facts(route["ats"].lower(), item)
             kept.append(candidate)
     report.update(status="ok", kept=len(kept))
     return report, kept
@@ -465,7 +476,8 @@ def collect_boards(payload: dict, route: dict, positions: List[str], seniority: 
     candidates = [candidate for _, kept in results for candidate in kept]
     candidates.sort(key=lambda candidate: candidate["date"], reverse=True)
     shaped = [{key: candidate[key] for key in
-               ("slug", "company", "title", "url", "date", "location", "matched_query", "api_evidence")}
+               ("slug", "company", "title", "url", "date", "location", "matched_query", "api_evidence",
+                "api_facts")}
               for candidate in candidates]
     return 0, {"candidates": shaped, "slugs": [report for report, _ in results], "lists": list_reports}
 
@@ -551,13 +563,67 @@ def http_fetch(url: str) -> Tuple[int, str, Optional[str]]:
         return 0, str(error), None
 
 
+def output_error(output: object) -> Optional[str]:
+    """Why `output` cannot be the run's new directory; None when it can, or when none was asked for."""
+    if output is None:
+        return None
+    if not isinstance(output, str) or not os.path.isabs(output):
+        return "output must be an absolute directory path"
+    if os.path.lexists(output):
+        return "output already exists: {0}".format(output)
+    if not os.path.isdir(os.path.dirname(output.rstrip("/\\"))):
+        return "output parent directory does not exist: {0}".format(output)
+    return None
+
+
+def write_output(output: str, result: Dict[str, object]) -> Dict[str, object]:
+    """Write `result` under the new directory `output`, one text file per posting body; return the stdout summary."""
+    postings = os.path.join(output, "postings")
+    os.makedirs(postings)
+    for index, candidate in enumerate(result["candidates"], 1):
+        if "api_facts" not in candidate:
+            continue
+        body = candidate["api_facts"].pop("posting")
+        path = None
+        if body is not None:
+            path = os.path.join(postings, "{0:04d}.txt".format(index))
+            # A lone surrogate in raw API text has no UTF-8 form.
+            with open(path, "w", encoding="utf-8", errors="replace", newline="\n") as handle:
+                handle.write(body + "\n")
+        candidate["api_facts"]["posting_file"] = path
+    result_path = os.path.join(output, "result.json")
+    with open(result_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(result, indent=2, ensure_ascii=True) + "\n")
+    return {
+        "output": output, "result": result_path, "candidates": len(result["candidates"]),
+        "slugs": len(result["slugs"]),
+        "failed": [report for report in result["slugs"] if report["status"] != "ok"],
+        "lists": result["lists"],
+    }
+
+
+def run(payload: object) -> Tuple[int, Dict[str, object]]:
+    output = payload.get("output") if isinstance(payload, dict) else None
+    error = output_error(output)  # before any request, so a bad path never costs a scan
+    if error:
+        return 1, {"collect_error": error}
+    code, result = collect(payload, http_fetch)
+    if code == 0 and output is not None:
+        try:
+            result = write_output(output, result)
+        except OSError as error:
+            shutil.rmtree(output, ignore_errors=True)  # a failed run leaves nothing behind
+            return 1, {"collect_error": "cannot write output: {0}".format(error)}
+    return code, result
+
+
 def main() -> int:
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         code, result = 1, {"collect_error": "invalid JSON: {0}".format(error)}
     else:
-        code, result = collect(payload, http_fetch)
+        code, result = run(payload)
     # ASCII escapes keep lone surrogates from raw API text encodable.
     text = json.dumps(result, indent=2, ensure_ascii=True) + "\n"
     sys.stdout.buffer.write(text.encode("utf-8"))

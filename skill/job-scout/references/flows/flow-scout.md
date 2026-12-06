@@ -17,6 +17,7 @@ Read each in order; obey it end-to-end:
 - List only. Never apply, message, or connect: those are the operator's acts.
 - Write-set: `scout/jobs/*.md` + lock furniture per job-store `contract-persistence.md`,
   plus `scout/runtime/{pack id}.json` collector state for `kind: companies` packs,
-  plus job-match's run-scoped temp directory outside Profile root during the match gate,
-  removed before this run ends.
+  plus job-match's run-scoped temp directory outside Profile root during the match gate
+  and the board API collector's `output` temp directory outside Profile root,
+  both removed before this run ends.
 - Every script runs with the Python 3 launcher in `job-match/references/flows/flow-match.md` **score**.
