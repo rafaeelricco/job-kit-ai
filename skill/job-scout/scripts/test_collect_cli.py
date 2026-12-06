@@ -1,6 +1,8 @@
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from contextlib import contextmanager
@@ -65,6 +67,30 @@ class CollectCliTests(unittest.TestCase):
                               capture_output=True, timeout=10)
         self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8"))
         return json.loads(proc.stdout.decode("utf-8"))
+
+    def test_output_moves_the_result_off_stdout_on_the_slugs_branch_too(self):
+        with board_server() as (origin, calls), tempfile.TemporaryDirectory() as parent:
+            inline = self.run_collect(origin, slugs=["good", "truncated"])
+            output = os.path.join(parent, "run")
+            summary = self.run_collect(origin, slugs=["good", "truncated"], output=output)
+            with open(summary["result"], encoding="utf-8") as handle:
+                written = json.load(handle)
+            self.assertEqual(os.listdir(os.path.join(output, "postings")), [])
+
+        self.assertEqual(written["candidates"], inline["candidates"])
+        self.assertEqual([row["status"] for row in written["slugs"]], ["ok", "failed"])
+        self.assertEqual((summary["output"], summary["candidates"], summary["slugs"]), (output, 1, 2))
+        self.assertEqual([row["slug"] for row in summary["failed"]], ["truncated"])
+
+    def test_a_failed_run_writes_no_output(self):
+        with tempfile.TemporaryDirectory() as parent:
+            payload = {"route": {"ats": "lever"}, "positions": ["software-engineer"],
+                       "output": os.path.join(parent, "run")}
+            proc = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(payload).encode("utf-8"),
+                                  capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("collect_error", json.loads(proc.stdout.decode("utf-8")))
+            self.assertEqual(os.listdir(parent), [])
 
     def test_bad_http_response_preserves_other_boards(self):
         for broken in ("truncated", "malformed"):

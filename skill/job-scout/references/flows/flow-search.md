@@ -69,9 +69,13 @@ route failure.
 
 If the pack has no enabled board and no `slug_lists` entry, report `defect: no_boards` and make no request.
 Otherwise invoke `./scripts/collect.py` once with exactly these inputs:
-`{"route": <pack.route>, "boards": <pack.boards>, "lists": <slug_lists>, "positions": <Constraints.positions>, "seniority": <Constraints.seniority>, "date_posted": <Constraints.date_posted>, "now": <current UTC timestamp>}`.
+`{"route": <pack.route>, "boards": <pack.boards>, "lists": <slug_lists>, "positions": <Constraints.positions>, "seniority": <Constraints.seniority>, "date_posted": <Constraints.date_posted>, "now": <current UTC timestamp>, "output": <absolute path of a new run-scoped temp directory outside Profile root>}`.
 `boards` is `[]` when the pack has none, and `lists` is `[]` when the route has
-no `slug_lists`. Do not send `slugs`, read the store for tenant seeds, or run
+no `slug_lists`. The collector creates the `output` directory, which must not
+exist yet, and stdout carries only `candidates` and `slugs` counts, the
+`failed` board reports, and the `lists` reports. Read the full envelope from
+the `result` file it names, in parts; write no script to reshape it. Remove
+the directory before this run ends. Do not send `slugs`, read the store for tenant seeds, or run
 a search engine. The collector GETs the route's API once per board,
 substituting that board's tenant into `route.url`. A collector result with no
 `slugs` report is also `defect: no_boards`.
@@ -105,8 +109,14 @@ report. Failed, partial, deferred, or unresolved runs are not zero-result
 runs and never mark a posting closed; a valid empty API response is a zero.
 
 Each API candidate carries run-local `api_evidence` with exactly
-`{"request_url": <actual API GET URL>, "board_url": <configured board root>, "job": <unmodified raw job object>}`.
-Keep it through merge and extraction, outside the persisted dossier schema.
+`{"request_url": <actual API GET URL>, "board_url": <configured board root>}`
+and run-local `api_facts`, the named facts the collector read from the job
+(`./scripts/api_posting.py` `facts`): `posting_file`, `jd_date`, `work_model`,
+`workplace_type`, `is_remote`, `locations`, `countries`, `employment_type`,
+`compensation`, `apply_url`. `posting_file` is the absolute path of that
+posting's complete body as text, or `null` when the API gave none. The raw job
+object is not in the output.
+Keep both through merge and extraction, outside the persisted dossier schema.
 Set `source` to the pack id, `channel` to `ats`, and `matched_query` to
 the first `positions[]` slug that `job-store/scripts/roles.py` `role_match` finds in the `title` (consecutive title words, glued, equal the slug without hyphens), dropping a title whose level word falls outside `seniority` (`level_allowed`). Apply `date_posted` to the route's
 `date` field (`./scripts/api_posting.py` `DATE_FIELD`), never another timestamp. A Greenhouse `absolute_url` may be the employer's
@@ -255,9 +265,9 @@ For selected-profile board API searches, use the outcome rules in **Board API ro
 
 Preserve `board_api_branch: true` and complete run-local source evidence
 when merging a branch row with another source for the same normalized URL.
-Keep its `api_evidence` through extraction; never replace complete evidence
+Keep its `api_evidence` and `api_facts` through extraction; never replace complete evidence
 with an absent value or persist it in the dossier. If duplicate rows for one normalized
-URL carry different API description bodies, retain the
+URL carry different `posting_file` bodies, retain the
 conflict for posting-page review instead of choosing one body.
 
 One row per normalized URL. Prefer a named author. Channel sort: `direct_email` → `dm_request` → `founder` → `ats`.

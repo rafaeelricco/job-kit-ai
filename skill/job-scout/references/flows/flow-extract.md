@@ -2,15 +2,22 @@
 
 For every candidate, retain the complete JD in run-local context: Match reads
 it, and persist writes it as the dossier's `## Posting`
-(`job-store/references/schemas/schema-dossier.md` "Posting body"). When `api_evidence.job`
-is present, run `./scripts/api_posting.py` with `{"ats", "job"}` and take its
-`posting`, `jd_date`, and `work_model`.
+(`job-store/references/schemas/schema-dossier.md` "Posting body"). When `api_facts`
+is present, the collector already extracted the API's facts
+(`./scripts/api_posting.py` `facts`): run no script per candidate and never look
+for a raw job object. `posting` is the complete text of the file at
+`posting_file`; read that file. Copy `jd_date`, `work_model`, and `apply_url`
+into their Verified cells as given. `locations` is every printed place, primary
+first: join them with `; ` for the `location` cell. `compensation` is the
+printed pay for the `salary` cell. `workplace_type`, `is_remote`, `countries`,
+and `employment_type` are not Verified cells: keep them beside the row as
+run-local API facts for the gate's work-arrangement and geography reading.
 
-If `posting` is `null`, the API marks the body
+If `posting_file` is `null`, the API marks the body
 truncated, or the body is visibly clipped, open only that candidate's
 posting URL in the browser and expand/read the complete posting. This is a
 posting-only fallback, not another search. For a candidate found through the
-board-listing browser fallback with no API job object, its posting page supplies
+board-listing browser fallback with no `api_facts`, its posting page supplies
 the full JD. The body never enters the Verified schema; it travels beside the
 row as `posting` and is persisted only as `## Posting`. If the browser body is
 absent or still truncated, use

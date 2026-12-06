@@ -1,12 +1,42 @@
-import json
-import os
-import subprocess
-import sys
 import unittest
 
-from api_posting import jd_date, posting, to_text, work_model
+from api_posting import ATS, facts, jd_date, posting, to_text, work_model
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Synthetic jobs in each API's own field names.
+ASHBY_JOB = {
+    "title": "Senior Backend Engineer", "employmentType": "FullTime", "location": "Berlin",
+    "secondaryLocations": [
+        {"location": "Lisbon", "address": {"postalAddress": {"addressCountry": "Portugal"}}},
+        {"location": "Berlin", "address": {"postalAddress": {"addressCountry": "Germany"}}},
+        {"location": "Remote  -\n EMEA", "address": None},
+    ],
+    "publishedAt": "2026-10-20T08:00:00.000+00:00", "isListed": True, "isRemote": True, "workplaceType": "Hybrid",
+    "address": {"postalAddress": {"addressCountry": "Germany", "addressLocality": "Berlin"}},
+    "jobUrl": "https://jobs.ashbyhq.com/acme/1", "applyUrl": "https://jobs.ashbyhq.com/acme/1/application",
+    "descriptionHtml": "<h2>About</h2><p>We build.</p>", "descriptionPlain": "ABOUT\n\nWe build.",
+    "compensation": {"compensationTierSummary": "€90K – €120K • Offers Equity",
+                     "scrapeableCompensationSalarySummary": "€90K - €120K"},
+}
+GREENHOUSE_JOB = {
+    "title": "Senior Backend Engineer", "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/1",
+    "location": {"name": "Toronto, Canada"}, "first_published": "2026-10-19T08:00:00-04:00",
+    "updated_at": "2026-11-01T00:00:00Z", "content": "&lt;p&gt;Rust &amp;amp; Go&lt;/p&gt;",
+    "metadata": [{"name": "Workplace Type", "value": "Remote"}, {"name": "Employment Type", "value": "Full-time"}],
+}
+LEVER_JOB = {
+    "text": "Senior Backend Engineer", "hostedUrl": "https://jobs.lever.co/acme/1",
+    "applyUrl": "https://jobs.lever.co/acme/1/apply", "createdAt": 1792454400000, "country": "BR",
+    "workplaceType": "remote",
+    "categories": {"location": "São Paulo", "allLocations": ["São Paulo", "Remote - Brazil"],
+                   "commitment": "Full-time"},
+    "description": "<p>Opening.</p>", "descriptionPlain": "Opening.",
+    "lists": [{"text": "Requirements", "content": "<li>Python</li>"}],
+    "salaryRange": {"min": 100000, "max": 150000, "currency": "USD", "interval": "per-year-salary"},
+}
+EMPTY_FACTS = {
+    "posting": None, "jd_date": "—", "work_model": "—", "workplace_type": "—", "is_remote": None,
+    "locations": [], "countries": [], "employment_type": "—", "compensation": "—", "apply_url": "—",
+}
 
 
 class Body(unittest.TestCase):
@@ -76,20 +106,70 @@ class Workplace(unittest.TestCase):
         self.assertEqual(work_model("greenhouse", {}), "—")
 
 
-class Cli(unittest.TestCase):
-    def call(self, payload):
-        proc = subprocess.run([sys.executable, os.path.join(HERE, "api_posting.py")],
-                              input=json.dumps(payload), capture_output=True, text=True)
-        return proc.returncode, json.loads(proc.stdout)
+class Facts(unittest.TestCase):
+    def test_ashby_facts(self):
+        self.assertEqual(facts("ashby", ASHBY_JOB), {
+            "posting": "ABOUT\n\nWe build.", "jd_date": "2026-10-20", "work_model": "Hybrid",
+            "workplace_type": "Hybrid", "is_remote": True,
+            "locations": ["Berlin", "Lisbon", "Remote - EMEA"], "countries": ["Germany", "Portugal"],
+            "employment_type": "FullTime", "compensation": "€90K – €120K • Offers Equity",
+            "apply_url": "https://jobs.ashbyhq.com/acme/1/application",
+        })
 
-    def test_cli_round_trip(self):
-        code, out = self.call({"ats": "lever", "job": {"descriptionPlain": "Body", "createdAt": 1792454400000}})
-        self.assertEqual((code, out), (0, {"posting": "Body", "jd_date": "2026-10-20", "work_model": "—"}))
+    def test_greenhouse_facts(self):
+        self.assertEqual(facts("greenhouse", GREENHOUSE_JOB), {
+            "posting": "Rust & Go", "jd_date": "2026-10-19", "work_model": "Remote", "workplace_type": "Remote",
+            "is_remote": None, "locations": ["Toronto, Canada"], "countries": [], "employment_type": "Full-time",
+            "compensation": "—", "apply_url": "—",
+        })
 
-    def test_cli_rejects_unknown_ats(self):
-        code, out = self.call({"ats": "workday", "job": {}})
-        self.assertEqual(code, 1)
-        self.assertIn("api_posting_error", out)
+    def test_lever_facts(self):
+        self.assertEqual(facts("lever", LEVER_JOB), {
+            "posting": "Opening.\n\n### Requirements\n- Python", "jd_date": "2026-10-20", "work_model": "Remote",
+            "workplace_type": "remote", "is_remote": None, "locations": ["São Paulo", "Remote - Brazil"],
+            "countries": ["BR"], "employment_type": "Full-time",
+            "compensation": "100000–150000 USD per-year-salary", "apply_url": "https://jobs.lever.co/acme/1/apply",
+        })
+
+    def test_empty_description_is_a_null_posting_beside_the_other_facts(self):
+        cases = (
+            ("ashby", dict(ASHBY_JOB, descriptionPlain="  ", descriptionHtml=""), facts("ashby", ASHBY_JOB)),
+            ("greenhouse", dict(GREENHOUSE_JOB, content=""), facts("greenhouse", GREENHOUSE_JOB)),
+            ("lever", dict(LEVER_JOB, description="", descriptionPlain="", lists=[]), facts("lever", LEVER_JOB)),
+        )
+        for ats, job, full in cases:
+            with self.subTest(ats=ats):
+                self.assertEqual(facts(ats, job), dict(full, posting=None))
+
+    def test_fallbacks(self):
+        ashby = dict(ASHBY_JOB, compensation={"compensationTierSummary": None,
+                                              "scrapeableCompensationSalarySummary": "€90K - €120K"})
+        self.assertEqual(facts("ashby", ashby)["compensation"], "€90K - €120K")
+        lever = dict(LEVER_JOB, categories={"location": "Lima"}, salaryDescriptionPlain="Up to\n$150k  + bonus")
+        self.assertEqual((facts("lever", lever)["locations"], facts("lever", lever)["compensation"]),
+                         (["Lima"], "Up to $150k + bonus"))
+
+    def test_apply_url_is_http_or_unknown(self):
+        for value in ("mailto:jobs@acme.test", "https://acme.test/a b", "", None, 7):
+            self.assertEqual(facts("ashby", dict(ASHBY_JOB, applyUrl=value))["apply_url"], "—")
+
+    def test_an_empty_job_is_all_unknown(self):
+        for ats in ATS:
+            self.assertEqual(facts(ats, {}), EMPTY_FACTS)
+
+    def test_wrongly_typed_fields_never_raise(self):
+        junk = (None, 5, 1e30, True, "x", ["x"], {"x": 1}, [None], [5], [{"location": 5, "address": "x"}])
+        for ats, job in (("ashby", ASHBY_JOB), ("greenhouse", GREENHOUSE_JOB), ("lever", LEVER_JOB)):
+            for key in job:
+                for value in junk:
+                    with self.subTest(ats=ats, key=key, value=value):
+                        out = facts(ats, dict(job, **{key: value}))
+                        self.assertEqual(tuple(out), tuple(EMPTY_FACTS))
+                        for name in ("jd_date", "work_model", "workplace_type", "employment_type",
+                                     "compensation", "apply_url"):
+                            self.assertIsInstance(out[name], str)
+                        for name in ("locations", "countries"):
+                            self.assertTrue(all(isinstance(place, str) and place for place in out[name]))
 
 
 if __name__ == "__main__":

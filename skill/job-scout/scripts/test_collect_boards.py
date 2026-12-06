@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 
-from collect import collect
+from api_posting import DATE_FIELD
+from collect import BOARD_APIS, collect
 
 NOW = "2026-10-22T12:00:00Z"
 POSITIONS = ["software-engineer", "backend-engineer"]
@@ -21,7 +22,8 @@ LEVER = {
     "location": "categories.location", "date": "createdAt",
 }
 ROOTS = {"greenhouse": "https://job-boards.greenhouse.io/acme", "lever": "https://jobs.lever.co/acme"}
-CANDIDATE_KEYS = ("slug", "company", "title", "url", "date", "location", "matched_query", "api_evidence")
+CANDIDATE_KEYS = ("slug", "company", "title", "url", "date", "location", "matched_query", "api_evidence",
+                  "api_facts")
 
 
 def gh_api(slug):
@@ -127,7 +129,11 @@ class BoardApiTests(unittest.TestCase):
         self.assertEqual((acme["company"], acme["url"], acme["location"], acme["date"]),
                          ("Acme", own_site["absolute_url"], "Remote", "2026-10-21T12:00:00Z"))
         self.assertEqual(acme["api_evidence"], {
-            "request_url": gh_api("acme"), "board_url": ROOTS["greenhouse"], "job": own_site,
+            "request_url": gh_api("acme"), "board_url": ROOTS["greenhouse"],
+        })
+        self.assertEqual(acme["api_facts"], {
+            "posting": "Build", "jd_date": "2026-10-21", "work_model": "—", "workplace_type": "—", "is_remote": None,
+            "locations": ["Remote"], "countries": [], "employment_type": "—", "compensation": "—", "apply_url": "—",
         })
         self.assertEqual(out["lists"], [])
 
@@ -163,7 +169,27 @@ class BoardApiTests(unittest.TestCase):
         self.assertEqual(
             (candidate["company"], candidate["url"], candidate["location"], candidate["date"], candidate["matched_query"]),
             ("01Health", "https://jobs.lever.co/32Co/a", "Remote", "2026-10-21T12:00:00Z", "backend-engineer"))
-        self.assertEqual(candidate["api_evidence"]["job"]["descriptionPlain"], "Build APIs")
+        self.assertEqual(candidate["api_evidence"], {"request_url": lever_api("32Co"),
+                                                     "board_url": "https://jobs.lever.co/32Co"})
+        self.assertEqual((candidate["api_facts"]["posting"], candidate["api_facts"]["jd_date"]),
+                         ("Build APIs", "2026-10-21"))
+
+    def test_date_window_and_jd_date_read_the_same_field(self):
+        for ats, spec in BOARD_APIS.items():
+            self.assertEqual(dict(spec["optional"])["date"], DATE_FIELD[ats])
+
+    def test_wrongly_typed_optional_fields_never_fail_the_board(self):
+        odd = lever_job(lists=5, categories={"location": "Remote", "allLocations": "Remote"}, salaryRange="high",
+                        applyUrl=7, workplaceType=3, country=["BR"])
+        fetch = make_fetch({lever_api("acme"): ok([odd])})
+        code, out = self.run_collect(self.payload(LEVER, [board(url=ROOTS["lever"])]), fetch)
+
+        self.assertEqual((code, self.summary(out)), (0, [("acme", "ok", 1, 1)]))
+        self.assertEqual(out["candidates"][0]["api_facts"], {
+            "posting": "Build APIs", "jd_date": "2026-10-21", "work_model": "—", "workplace_type": "—",
+            "is_remote": None, "locations": ["Remote"], "countries": [], "employment_type": "—",
+            "compensation": "—", "apply_url": "—",
+        })
 
     def test_roots_on_another_host_or_instance_fail_only_their_board_without_a_get(self):
         cases = [

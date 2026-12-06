@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Posting body, date and work model from one board-API job object.
+"""Posting body and structured facts from one board-API job object.
 
-The API leg of `job-scout/references/flows/flow-extract.md`. HTML becomes
-ordered text that keeps headings, list items, links and section order.
+The API leg of `job-scout/references/flows/flow-extract.md`, and the one reader
+of Ashby, Greenhouse and Lever job field names: `collect.py` calls `facts` on
+every job it keeps. HTML becomes ordered text that keeps headings, list items,
+links and section order.
 
-stdin:  {"ats": "ashby" | "greenhouse" | "lever", "job": <raw api_evidence.job>}
-stdout: {"posting": str | null, "jd_date": "YYYY-MM-DD" | "—",
-         "work_model": "Remote" | "Hybrid" | "Onsite" | "—"}
-        `posting` null: the description fields are absent or empty, so the
-        caller opens the posting page.
-or {"api_posting_error": "..."} with exit 1.
+`facts(ats, job)` never raises on a wrongly typed field and returns
+  {"posting": str | None,            None: no description, the caller opens the posting page
+   "jd_date": "YYYY-MM-DD" | "—",
+   "work_model": "Remote" | "Hybrid" | "Onsite" | "—",
+   "workplace_type": str | "—",     the API's own workplace word
+   "is_remote": bool | None,         Ashby `isRemote`; None elsewhere
+   "locations": [str, ...],          every printed place, primary first
+   "countries": [str, ...],
+   "employment_type": str | "—",
+   "compensation": str | "—",
+   "apply_url": "https://…" | "—"}
+Every string is one line with collapsed whitespace, except `posting`.
 """
 
 import html
-import json
 import re
-import sys
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import List, Optional
@@ -26,6 +32,7 @@ ATS = ("ashby", "greenhouse", "lever")
 DATE_FIELD = {"ashby": "publishedAt", "greenhouse": "first_published", "lever": "createdAt"}
 # Greenhouse has no standard workplace field: these metadata names carry it.
 GREENHOUSE_LABELS = ("workplace type", "work model", "position open to remote")
+GREENHOUSE_EMPLOYMENT_LABELS = ("employment type",)
 BLOCKS = {"p", "div", "section", "article", "ul", "ol", "table", "tr", "blockquote", "br"}
 
 
@@ -68,6 +75,23 @@ def _text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _line(value: object) -> str:
+    """A printed value on one line; "" when it is not a string."""
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def _dict(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
+def _unique(values: List[str]) -> List[str]:
+    return list(dict.fromkeys(v for v in values if v))
+
+
 def posting(ats: str, job: dict) -> Optional[str]:
     if ats == "ashby":
         body = _text(job.get("descriptionPlain")) or to_text(_text(job.get("descriptionHtml")))
@@ -76,7 +100,7 @@ def posting(ats: str, job: dict) -> Optional[str]:
     else:
         # Lever: `descriptionPlain` can hold only the opening paragraph, so the HTML goes first.
         parts = [to_text(_text(job.get("description"))) or _text(job.get("descriptionPlain"))]
-        for entry in job.get("lists") or []:
+        for entry in _list(job.get("lists")):
             if isinstance(entry, dict):
                 heading = _text(entry.get("text"))
                 content = to_text(_text(entry.get("content")))
@@ -91,7 +115,10 @@ def jd_date(ats: str, job: dict) -> str:
     if isinstance(value, bool):
         return UNKNOWN
     if isinstance(value, (int, float)):  # Lever epoch milliseconds
-        return datetime.fromtimestamp(value / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+        try:
+            return datetime.fromtimestamp(value / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+        except (OverflowError, OSError, ValueError):
+            return UNKNOWN
     if isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}", value.strip()):
         return value.strip()[:10]
     return UNKNOWN
@@ -110,12 +137,16 @@ def _model(value: object) -> str:
     return UNKNOWN
 
 
+def _greenhouse_metadata(job: dict, labels: tuple) -> object:
+    for entry in _list(job.get("metadata")):
+        if isinstance(entry, dict) and _text(entry.get("name")).lower() in labels:
+            return entry.get("value")
+    return None
+
+
 def work_model(ats: str, job: dict) -> str:
     if ats == "greenhouse":
-        for entry in job.get("metadata") or []:
-            if isinstance(entry, dict) and _text(entry.get("name")).lower() in GREENHOUSE_LABELS:
-                return _model(entry.get("value"))
-        return UNKNOWN
+        return _model(_greenhouse_metadata(job, GREENHOUSE_LABELS))
     if job.get("workplaceType") is not None:
         return _model(job["workplaceType"])  # Lever `unspecified` → —
     # Ashby: `isRemote` counts only when `workplaceType` is absent, and false never means onsite.
@@ -124,22 +155,81 @@ def work_model(ats: str, job: dict) -> str:
     return UNKNOWN
 
 
-def run(payload: object) -> dict:
-    if not isinstance(payload, dict) or payload.get("ats") not in ATS or not isinstance(payload.get("job"), dict):
-        raise ValueError("stdin must be {\"ats\": ashby|greenhouse|lever, \"job\": {...}}")
-    ats, job = payload["ats"], payload["job"]
-    return {"posting": posting(ats, job), "jd_date": jd_date(ats, job), "work_model": work_model(ats, job)}
+def workplace_type(ats: str, job: dict) -> str:
+    value = _greenhouse_metadata(job, GREENHOUSE_LABELS) if ats == "greenhouse" else job.get("workplaceType")
+    return _line(value) or UNKNOWN
 
 
-def main() -> int:
-    try:
-        out = run(json.loads(sys.stdin.read()))
-    except (ValueError, json.JSONDecodeError) as error:
-        print(json.dumps({"api_posting_error": str(error)}))
-        return 1
-    print(json.dumps(out, ensure_ascii=False))
-    return 0
+def locations(ats: str, job: dict) -> List[str]:
+    if ats == "ashby":
+        secondary = [_dict(entry).get("location") for entry in _list(job.get("secondaryLocations"))]
+        return _unique([_line(place) for place in [job.get("location")] + secondary])
+    if ats == "greenhouse":
+        return _unique([_line(_dict(job.get("location")).get("name"))])
+    categories = _dict(job.get("categories"))
+    every = [_line(place) for place in _list(categories.get("allLocations"))]
+    return _unique(every) or _unique([_line(categories.get("location"))])
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def countries(ats: str, job: dict) -> List[str]:
+    if ats == "ashby":
+        places = [job] + _list(job.get("secondaryLocations"))
+        return _unique([_line(_dict(_dict(_dict(place).get("address")).get("postalAddress")).get("addressCountry"))
+                        for place in places])
+    if ats == "lever":
+        return _unique([_line(job.get("country"))])
+    return []
+
+
+def employment_type(ats: str, job: dict) -> str:
+    if ats == "ashby":
+        value = job.get("employmentType")
+    elif ats == "greenhouse":
+        value = _greenhouse_metadata(job, GREENHOUSE_EMPLOYMENT_LABELS)
+    else:
+        value = _dict(job.get("categories")).get("commitment")
+    return _line(value) or UNKNOWN
+
+
+def _amount(value: object) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ""
+    return str(int(value)) if value == int(value) else str(value)
+
+
+def compensation(ats: str, job: dict) -> str:
+    if ats == "ashby":
+        pay = _dict(job.get("compensation"))
+        return (_line(pay.get("compensationTierSummary")) or _line(pay.get("scrapeableCompensationSalarySummary"))
+                or UNKNOWN)
+    if ats == "lever":
+        printed = _line(job.get("salaryDescriptionPlain"))
+        if printed:
+            return printed
+        pay = _dict(job.get("salaryRange"))
+        low, high = _amount(pay.get("min")), _amount(pay.get("max"))
+        if low and high:
+            return " ".join(part for part in (low + "–" + high, _line(pay.get("currency")),
+                                              _line(pay.get("interval"))) if part)
+    return UNKNOWN  # the Greenhouse board route carries no pay
+
+
+def apply_url(ats: str, job: dict) -> str:
+    value = job.get("applyUrl") if ats in ("ashby", "lever") else None
+    return value if isinstance(value, str) and re.fullmatch(r"https?://\S+", value) else UNKNOWN
+
+
+def facts(ats: str, job: dict) -> dict:
+    remote = job.get("isRemote") if ats == "ashby" else None
+    return {
+        "posting": posting(ats, job),
+        "jd_date": jd_date(ats, job),
+        "work_model": work_model(ats, job),
+        "workplace_type": workplace_type(ats, job),
+        "is_remote": remote if isinstance(remote, bool) else None,
+        "locations": locations(ats, job),
+        "countries": countries(ats, job),
+        "employment_type": employment_type(ats, job),
+        "compensation": compensation(ats, job),
+        "apply_url": apply_url(ats, job),
+    }

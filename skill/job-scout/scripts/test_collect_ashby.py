@@ -1,6 +1,8 @@
 import io
 import json
+import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -82,8 +84,11 @@ class AshbyCollectTests(unittest.TestCase):
     def run_collect(self, payload, fetch):
         return collect(payload, fetch, sleep=self.sleeps.append)
 
-    def test_official_request_candidate_shape_and_full_api_evidence(self):
-        original = job(descriptionHtml="<p>Build useful tools</p>", compensation={"currencyCode": "USD"})
+    def test_official_request_candidate_shape_evidence_and_facts(self):
+        original = job(descriptionHtml="<p>Build useful tools</p>", workplaceType="Hybrid", isRemote=True,
+                       secondaryLocations=[{"location": "Lisbon"}], employmentType="FullTime",
+                       compensation={"compensationTierSummary": "$150K – $180K"},
+                       applyUrl="https://jobs.ashbyhq.com/acme/1/application")
         original["jobUrl"] = "https://jobs.ashbyhq.com/acme/1/application"
         fetch = make_fetch({api_url("acme"): ok({"jobs": [original]})})
         code, out = self.run_collect(self.payload(), fetch)
@@ -92,15 +97,22 @@ class AshbyCollectTests(unittest.TestCase):
         self.assertEqual(fetch.calls, [api_url("acme")])
         candidate = out["candidates"][0]
         self.assertEqual(tuple(candidate),
-                         ("slug", "company", "title", "url", "date", "location", "matched_query", "api_evidence"))
+                         ("slug", "company", "title", "url", "date", "location", "matched_query", "api_evidence",
+                          "api_facts"))
         self.assertEqual(candidate["slug"], "acme")
         self.assertEqual(candidate["company"], "Acme")
         self.assertEqual(candidate["url"], original["jobUrl"])
         self.assertEqual(candidate["api_evidence"], {
             "request_url": api_url("acme"),
             "board_url": "https://jobs.ashbyhq.com/acme",
-            "job": original,
         })
+        facts = candidate["api_facts"]
+        self.assertEqual(facts["posting"], "Build useful tools")
+        self.assertEqual(facts["jd_date"], candidate["date"][:10])
+        self.assertEqual((facts["work_model"], facts["workplace_type"], facts["is_remote"]), ("Hybrid", "Hybrid", True))
+        self.assertEqual(facts["locations"], [candidate["location"], "Lisbon"])
+        self.assertEqual((facts["employment_type"], facts["compensation"], facts["apply_url"]),
+                         ("FullTime", "$150K – $180K", "https://jobs.ashbyhq.com/acme/1/application"))
         self.assertEqual(out["slugs"], [{
             "company_id": "acme", "name": "Acme", "slug": "acme",
             "board_url": "https://jobs.ashbyhq.com/acme", "status": "ok", "error": "",
@@ -248,7 +260,55 @@ class AshbyCollectTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual([row["status"] for row in out["slugs"]], ["ok", "ok"])
         acme = next(row for row in out["candidates"] if row["slug"] == "acme")
-        self.assertEqual(acme["api_evidence"]["job"]["descriptionPlain"], "Great team \ud83d")
+        self.assertEqual(acme["api_facts"]["posting"], "Great team \ud83d")
+
+    def test_output_directory_holds_the_result_and_one_text_file_per_posting(self):
+        rows = [board(), board("bare", "Bare", "https://jobs.ashbyhq.com/bare"),
+                board("down", "Down", "https://jobs.ashbyhq.com/down")]
+        bodies = {
+            api_url("acme"): (200, '{"jobs": [' + json.dumps(job())[:-1]
+                              + ', "descriptionPlain": "Great team \\ud83d\\nRust"}]}', None),
+            api_url("bare"): (200, json.dumps({"jobs": [job("bare", descriptionPlain=" ")]}), None),
+            api_url("down"): (404, "", None),
+        }
+        with tempfile.TemporaryDirectory() as parent, \
+                mock.patch.object(collect_module, "http_fetch", lambda url: bodies[url]):
+            output = os.path.join(parent, "run")
+            code, summary = collect_module.run(dict(self.payload(rows), output=output))
+            result_path = os.path.join(output, "result.json")
+            with open(result_path, encoding="utf-8") as handle:
+                result = json.load(handle)
+            acme, bare = sorted(result["candidates"], key=lambda row: row["slug"])
+            with open(acme["api_facts"]["posting_file"], encoding="utf-8") as handle:
+                body = handle.read()
+            self.assertEqual(sorted(os.listdir(os.path.join(output, "postings"))),
+                             [os.path.basename(acme["api_facts"]["posting_file"])])
+
+        self.assertEqual(code, 0)
+        self.assertEqual({key: summary[key] for key in ("output", "result", "candidates", "slugs", "lists")},
+                         {"output": output, "result": result_path, "candidates": 2, "slugs": 3, "lists": []})
+        self.assertEqual([(row["slug"], row["error"]) for row in summary["failed"]], [("down", "HTTP 404")])
+        self.assertEqual(tuple(summary), ("output", "result", "candidates", "slugs", "failed", "lists"))
+        self.assertEqual(body, "Great team ?\nRust\n")
+        self.assertEqual(os.path.dirname(acme["api_facts"]["posting_file"]), os.path.join(output, "postings"))
+        self.assertIsNone(bare["api_facts"]["posting_file"])
+        for row in (acme, bare):
+            self.assertNotIn("posting", row["api_facts"])
+            self.assertEqual(row["api_facts"]["jd_date"], "2026-10-21")
+        self.assertEqual([row["status"] for row in result["slugs"]], ["ok", "ok", "failed"])
+
+    def test_output_path_is_checked_before_any_request(self):
+        def fetch(url):
+            raise AssertionError("no request expected: " + url)
+
+        with tempfile.TemporaryDirectory() as parent, mock.patch.object(collect_module, "http_fetch", fetch):
+            for output, message in (("relative/run", "absolute"), (parent, "already exists"),
+                                    (os.path.join(parent, "missing", "run"), "parent directory"), (5, "absolute")):
+                with self.subTest(output=output):
+                    code, out = collect_module.run(dict(self.payload(), output=output))
+                    self.assertEqual(code, 1)
+                    self.assertIn(message, out["collect_error"])
+            self.assertEqual(os.listdir(parent), [])
 
     def test_route_rows_and_legacy_inputs_are_validated_before_fetch(self):
         invalid_payloads = [
