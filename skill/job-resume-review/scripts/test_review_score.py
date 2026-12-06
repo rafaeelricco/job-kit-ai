@@ -67,12 +67,35 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(score({"requirements": reqs})["alignment"], 67)  # (2*0.5 + 1) / 3
 
 
+class WritingCapTests(unittest.TestCase):
+    def test_two_misspellings_cap_writing_at_2(self):
+        self.assertEqual(score({"criteria": {"writing": 4}, "misspellings": 2})["criteria"][5]["rating"], 2)
+
+    def test_one_misspelling_leaves_writing(self):
+        self.assertEqual(score({"criteria": {"writing": 4}, "misspellings": 1})["criteria"][5]["rating"], 4)
+
+    def test_cap_never_raises_a_lower_rating(self):
+        self.assertEqual(score({"criteria": {"writing": 1}, "misspellings": 3})["criteria"][5]["rating"], 1)
+
+
+class ScanTests(unittest.TestCase):
+    def test_blocking_scan_issue_caps_score(self):
+        scan = {"issues": [{"code": "hidden_text", "severity": "blocking", "page": 1, "detail": "x"}]}
+        result = score({"criteria": {n: 4 for n in RATED}, "scan": scan})
+        self.assertEqual((result["score"], result["capped"]), (CAP, True))
+
+    def test_major_scan_issue_does_not_cap(self):
+        scan = {"issues": [{"code": "text_box", "severity": "major", "page": None, "detail": "x"}]}
+        self.assertFalse(score({"criteria": {n: 4 for n in RATED}, "scan": scan})["capped"])
+
+
 class InvalidInputTests(unittest.TestCase):
     def test_rejects(self):
         for payload in ({"criteria": {"positioning": 5}}, {"criteria": {"positioning": 2.5}},
                         {"criteria": {"positioning": True}}, {"criteria": {"bullets": 3}}, {"criteria": {"tone": 3}},
                         {"bullets": [{"rating": 3}]}, {"requirements": [{"kind": "must", "credit": 0.7}]},
-                        {"requirements": [{"kind": "nice", "credit": 1}]}, {"blocking": [""]}, []):
+                        {"requirements": [{"kind": "nice", "credit": 1}]}, {"blocking": [""]}, [], {"misspellings": -1},
+                        {"misspellings": True}, {"scan": {"issues": "x"}}, {"scan": []}):
             with self.subTest(payload=payload), self.assertRaises(InputError):
                 score(payload)
 
