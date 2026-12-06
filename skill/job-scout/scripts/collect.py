@@ -6,9 +6,12 @@ slug list is read, every slug GET, every item kept that passes title, listed and
 date. Lists are http(s) URLs or absolute file paths (the flow resolves
 Profile-root paths). A Lever EU host is skipped, never sent to api.lever.co.
 
-stdin: {"route": {<pack route>}, "slugs": ["acme", ...], "lists": ["https://…", "D:/…/greenhouse.csv"],
-        "positions": ["software-engineer", ...], "seniority": ["senior"], "date_posted": "week",
-        "now": "2026-10-22T12:00:00Z"}
+stdin: {"route": {<pack route>}, "slugs": ["acme", "https://…", ...], "lists": ["https://…", "D:/…/greenhouse.csv"],
+        "exclude": ["oldco", ...], "positions": ["software-engineer", ...], "seniority": ["senior"],
+        "date_posted": "week", "now": "2026-10-22T12:00:00Z"}
+A `slugs` entry that is an http(s) URL is read with the list `url` rule (`url_slug`): first path
+segment, Greenhouse /embed/ takes `for`, another ATS host or a Lever EU host is skipped.
+`exclude` (optional) names tenants never requested, from any seed source.
 `positions` are role slugs; `seniority` (optional, [] = any) drops a title whose level word is outside it.
 stdout: {"candidates": [{"slug", "company", "title", "url", "date", "location", "matched_query"}, ...],
          "slugs": [{"slug", "status": "ok" | "failed", "error", "items", "kept"}, ...],
@@ -41,12 +44,12 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-store", "scripts"))
 from roles import constraints_error, level_allowed, role_match  # noqa: E402
+from gate_rules import window  # noqa: E402  one home for the date_posted window
 
 WORKERS = 4  # concurrent GETs to the route host; pacing, not a coverage limit
 ATTEMPTS = 5
 MAX_WAIT = 120.0
 TIMEOUT = 30
-WINDOWS = {"24_hours": 1, "week": 7, "month": 31, "all_time": None, "": None}
 EU_LEVER_HOSTS = ("jobs.eu.lever.co", "api.eu.lever.co")
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 MISSING = object()
@@ -491,27 +494,31 @@ def collect(payload: object, fetch: Callable[..., tuple],
     for key, value in (("slugs", slugs), ("lists", lists)):
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
             return bad("{0} must be an array of strings".format(key))
-    window = payload.get("date_posted") or ""
-    if isinstance(window, dict):  # legacy bool map: its one true key is the window
-        window = next((k for k, v in window.items() if v is True), "")
-    if not isinstance(window, str) or window not in WINDOWS:
-        return bad("date_posted must be one of 24_hours, week, month, all_time or empty")
+    try:
+        days = window(payload.get("date_posted"))
+    except ValueError as error:
+        return bad(str(error))
     now = parse_when(payload.get("now"))
     if now is None:
         return bad("now must be an ISO-8601 timestamp")
-    days = WINDOWS[window]
     since = now - timedelta(days=days) if days else None
 
     if "boards" in payload:
         return collect_boards(payload, route, positions, seniority, since, lists, fetch, sleep)
 
+    exclude = payload.get("exclude", [])
+    if not isinstance(exclude, list) or not all(isinstance(e, str) for e in exclude):
+        return bad("exclude must be an array of strings")
+    excluded = {e.strip().lower() for e in exclude}
     ordered: Dict[str, Tuple[str, str]] = {}  # lowercased slug → (slug, name)
-    for slug in slugs:
-        if slug.strip():
-            ordered.setdefault(slug.strip().lower(), (slug.strip(), slug.strip()))
+    for raw in slugs:
+        slug = url_slug(raw, route["ats"]) if re.match(r"(?i)https?://", raw.strip()) else raw.strip()
+        if slug and slug.lower() not in excluded:
+            ordered.setdefault(slug.lower(), (slug, slug))
     rows, list_reports = read_lists(lists, route["ats"], fetch, sleep)
     for slug, name in rows:
-        ordered.setdefault(slug.lower(), (slug, name))
+        if slug.lower() not in excluded:
+            ordered.setdefault(slug.lower(), (slug, name))
 
     def work(entry: Tuple[str, str]) -> Tuple[Dict[str, object], List[dict]]:
         slug, name = entry

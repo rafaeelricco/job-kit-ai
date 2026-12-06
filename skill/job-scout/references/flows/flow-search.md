@@ -6,9 +6,8 @@ A pack without `formulations` runs `["[role]"]`. Interpolate `[role]` from
 positions (file order) as search phrases (slug hyphens → spaces: `fullstack-engineer` → `fullstack engineer`), `[industry]` from the card. Drop an empty leftover
 token. Build every formulation × position before opening a surface.
 
-Constraints `date_posted` is one window (`24_hours`, `week`, `month`; a legacy
-bool map reads as its one true key; `all_time`, empty, `false`, or a map with no
-true key → no bound). Every date control and date keep below reads it.
+Constraints `date_posted` is one window; `./scripts/gate_rules.py` `window()`
+gives its days (none → no bound). Every date control and date keep below reads it.
 
 `worldwide` → each formulation once, location unfiltered: location control unset. A `search_in` list → cycle its entries. A pack with `location: keep-only` runs under a `search_in` list as under `worldwide`: each formulation once, location control unset, `search_in` applied at keep and gate only. Never infer keep-only from the surface; only the pack declares it. Any other present `location` value records `defect: query_not_submitted` and scans nothing, as an incomplete route does.
 
@@ -50,28 +49,8 @@ route first. The collector skips disabled `pack.boards` rows before validating
 board URLs and drops their tenants from list rows; an absent `enabled` means
 enabled. A route or enabled-board configuration error records
 `defect: query_not_submitted`, names the error, and makes no API or browser
-request. A board root is an `http(s)` URL on one of the ATS's board hosts with
-exactly one tenant path segment; its query and fragment are ignored and the
-request uses only the tenant, with its letter case kept. The route must name
-exactly the values below, and an optional path defaults to its listed value
-when omitted:
-
-- `ashby`: board host `jobs.ashbyhq.com`. `url` is
-  `https://api.ashbyhq.com/posting-api/job-board/{slug}`, optionally with
-  `?includeCompensation=true` or `?includeCompensation=false`. Requires
-  `items: jobs`, `posting_url: jobUrl`, `title: title`; optional
-  `location: location`, `date: publishedAt`, `listed: isListed`.
-- `greenhouse`: board hosts `job-boards.greenhouse.io`, `boards.greenhouse.io`,
-  `job-boards.eu.greenhouse.io`, and `boards.eu.greenhouse.io`; one API serves
-  all four. `url` is
-  `https://boards-api.greenhouse.io/v1/boards/{slug}/jobs`, optionally with
-  `?content=true`. Requires `items: jobs`, `posting_url: absolute_url`,
-  `title: title`; optional `location: location.name`, `date: first_published`.
-- `lever`: board host `jobs.lever.co`. `url` is
-  `https://api.lever.co/v0/postings/{slug}?mode=json`. Requires `items: $`,
-  `posting_url: hostedUrl`, `title: text`; optional
-  `location: categories.location`, `date: createdAt`. A `jobs.eu.lever.co`
-  root is a separate Lever instance and is an invalid board url here.
+request. `./scripts/collect.py` (`BOARD_APIS`) holds each ATS's board hosts,
+API url, and required paths, and rejects a route or board root that differs.
 
 One exception: an enabled board whose `url` is not a valid board root for the
 route's ATS fails only that board. The collector reports it `failed` with an
@@ -129,9 +108,7 @@ Each API candidate carries run-local `api_evidence` with exactly
 Keep it through merge and extraction, outside the persisted dossier schema.
 Set `source` to the pack id, `channel` to `ats`, and `matched_query` to
 the first `positions[]` slug that `job-store/scripts/roles.py` `role_match` finds in the `title` (consecutive title words, glued, equal the slug without hyphens), dropping a title whose level word falls outside `seniority` (`level_allowed`). Apply `date_posted` to the route's
-`date` field: Ashby `publishedAt` (the last publication), Greenhouse
-`first_published`, Lever `createdAt`. Do not substitute another timestamp such
-as Greenhouse `updated_at`. A Greenhouse `absolute_url` may be the employer's
+`date` field (`./scripts/api_posting.py` `DATE_FIELD`), never another timestamp. A Greenhouse `absolute_url` may be the employer's
 own careers page; keep it as the posting URL. Map present API facts to the
 ordinary candidate columns; absent optional fields remain `—`.
 
@@ -153,32 +130,25 @@ explicit boards; it does not stop the pack or mark route GETs unsubmitted.
   `items: $` names the response root. First collect enabled `pack.boards`.
   Validate each board root against the shared search-pack schema, including
   ATS family and regional instance; invalid seeds are named under Gaps and
-  never requested. Extract tenants with the URL rules below, not company IDs,
-  and deduplicate valid explicit seeds by instance and lowercased tenant.
+  never requested. Seeds are tenants, not company IDs; deduplicate valid
+  explicit seeds by instance and lowercased tenant.
   Disabled explicit tenants are excluded from every seed source in this pack:
-  drop them from (1) and (2) before the collector runs, and drop any collector
-  candidate whose `slug` is one. Collect slugs
-  unique by lowercased slug: (1) each `site:` result URL this run;
+  pass them as `exclude`. Seed sources:
+  (1) each `site:` result URL this run;
   (2) every readable store dossier whose url host is this ATS family;
-  (3) every row of each `slug_lists` entry. Run `./scripts/collect.py`
-  (launcher per `job-match/references/flows/flow-match.md` **score**) once with
-  `{"route", "slugs": <explicit seeds, (1), and (2)>, "lists": <slug_lists>, "positions", "seniority", "date_posted", "now"}`;
-  it reads every list (a JSON array of strings is slugs; a CSV with a `url` column
-  takes that URL's slug only when its host is this ATS family, else skips the
-  row; a CSV with no `url` column uses its `slug` column) and GETs every slug.
+  (3) every row of each `slug_lists` entry. Run `./scripts/collect.py` once with
+  `{"route", "slugs": <explicit seeds, (1), and (2)>, "lists": <slug_lists>, "exclude", "positions", "seniority", "date_posted", "now"}`,
+  passing (1) and (2) as raw URLs: the collector derives each tenant, reads every
+  list, and GETs every slug.
   A list it reports `failed` is named under Gaps, never a route failure.
   A `collect_error`, exit 1, an unreadable script, or no Python 3 launcher →
   `defect: route_failed` for the pack, naming the error; no candidates.
-  Slug = first path segment, except a Greenhouse embed URL
-  (`/embed/…`, including `/embed/job_app` and `/embed/job_board`) whose slug is the `for` query value; no `for` →
-  skip that URL. A `jobs.eu.lever.co` or `api.eu.lever.co` host is a
-  separate Lever instance: skip it, do not GET `api.lever.co`.
   No slug is skipped or deferred to a later run. No valid enabled explicit seed and empty (1)+(2)+(3) → `defect: no_boards`, scan
   nothing. `site:` cards on a `kind: board` pack are slug sources,
   not candidates; candidates come only from a successful route GET.
   Company = the explicit board's `name` (matched by the candidate's `slug`), else the `site:` card company, else the store company, else
   the collector's `company` (list row `name`, else the slug). Per candidate: `url` normalized;
-  `matched_query` = the first `positions[]` slug that `job-store/scripts/roles.py` `role_match` finds in the `title` (consecutive title words, glued, equal the slug without hyphens), dropping a title whose level word falls outside `seniority` (`level_allowed`) (the collector drops items with none,
+  `matched_query` per **Board API route** (the collector drops items with no match,
   items whose `listed` resolves to `false`, and dated items outside `date_posted`);
   `channel` = `ats`. A slug the collector reports `failed` is a zero-keep run;
   every slug failing → `defect: route_failed`.
@@ -211,8 +181,7 @@ Apply the common keep rules below.
 
 ## Company list routes
 
-A `kind: companies` route runs `./scripts/collect_companies.py`, launcher
-as job-match's score node, with stdin
+A `kind: companies` route runs `./scripts/collect_companies.py` with stdin
 `{"csv", "state", "pack", "regions", "tiers", "positions", "seniority", "limit"}`: `csv`,
 `regions`, and `tiers` from the route, `state` as Profile root
 `scout/runtime/{pack id}.json` (create the directory), `pack` as the pack id,

@@ -431,13 +431,10 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
             gate,
         )
 
-    def test_legacy_date_posted_map_with_no_true_key_is_no_bound(self):
-        window = (
-            "a legacy bool map reads as its one true key; `all_time`, empty, `false`, "
-            "or a map with no true key → no bound"
-        )
-        self.assertIn(window, instruction_text(FLOW_GATE))
-        self.assertIn(window, instruction_text(FLOW_SEARCH))
+    def test_date_posted_window_has_one_home(self):
+        # The window rules themselves live in skill/job-scout/scripts/test_gate_rules.py.
+        self.assertIn("`./scripts/gate_rules.py` `window()`", instruction_text(FLOW_SEARCH))
+        self.assertIn("run `./scripts/gate_rules.py`", instruction_text(FLOW_GATE))
 
     def test_search_keep_uses_residence_and_keeps_unknowns(self):
         search = instruction_text(FLOW_SEARCH)
@@ -451,9 +448,8 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("location unknown → keep", search)
         self.assertIn("no kit-true flag → keep", search)
         self.assertIn("still collects stored slugs (2)", search)
-        self.assertIn("`/embed/job_app`", search)
-        self.assertIn("the `for` query value", search)
-        self.assertIn("jobs.eu.lever.co", search)
+        # Slug-from-URL rules (embed `for`, Lever EU) live in skill/job-scout/scripts/test_collect.py.
+        self.assertIn("passing (1) and (2) as raw urls: the collector derives each tenant", search)
 
     def test_shared_geography_separates_residence_and_authorization(self):
         path = harness.SKILL / "job-profile" / "references" / "contracts" / "contract-geography.md"
@@ -602,7 +598,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertNotIn("| equivalent", schema)
         self.assertNotIn("| first persist", schema)
         scout = instruction_text(
-            harness.SKILL / "job-scout" / "references" / "flows" / "flow-scout.md"
+            harness.SKILL / "job-scout" / "references" / "flows" / "flow-persist.md"
         )
         self.assertIn("do not merge", scout)
         self.assertIn("name the pair under gaps as `equivalent of scout/jobs/{other}`", scout)
@@ -733,8 +729,8 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("carry it through match but never persist it", search)
         self.assertIn("preserve `board_api_branch: true`", search)
         self.assertIn("complete api jd", extract)
-        self.assertIn("greenhouse: `content`, after decoding its html entities", extract)
-        self.assertIn("then each `lists[]` entry", extract)
+        # Per-ATS body fields live in skill/job-scout/scripts/test_api_posting.py.
+        self.assertIn("run `./scripts/api_posting.py`", extract)
         self.assertIn("board-listing browser fallback", extract)
         self.assertIn("missing optional api date, pay, or geography", extract)
         self.assertIn("does not trigger browser fallback", extract)
