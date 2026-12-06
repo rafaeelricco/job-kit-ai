@@ -277,7 +277,7 @@ FUZZ_PATTERN: str = "test_fuzz.py"
 # score, and never lower one to make a red run green. --min-score overrides them.
 #
 #   module                measured   floor
-#   models.py               73.5%     70%
+#   models.py               92.4%     90%
 #   score.py                78.7%*    75%
 #   scaffold_guidance.py    90.9%     90%
 #   validate_guidance.py    72.2%     70%
@@ -291,7 +291,7 @@ FUZZ_PATTERN: str = "test_fuzz.py"
 # invariants stage read a file outside the sandbox trees, failed on every mutant,
 # and so killed them all. Its floor was reset to the score the suite really earns.
 FLOORS: Dict[str, float] = {
-    "models": 0.70,
+    "models": 0.90,
     "score": 0.75,
     "scaffold_guidance": 0.90,
     "validate_guidance": 0.70,
