@@ -216,6 +216,43 @@ class CollectTests(unittest.TestCase):
         self.assertEqual([s["slug"] for s in out["slugs"]], ["acme"])
         self.assertEqual(fetch.calls, [gh_url("acme")])
 
+    def test_url_seeds_use_the_list_url_rule(self):
+        fetch = make_fetch({gh_url("acme"): ok({"jobs": []}), gh_url("beta"): ok({"jobs": []})})
+        code, out = self.run_collect({
+            "route": GREENHOUSE, "lists": [], "positions": POSITIONS, "date_posted": "", "now": NOW,
+            "slugs": ["https://job-boards.greenhouse.io/embed/job_board?for=acme",
+                      "https://job-boards.greenhouse.io/embed/job_app?token=9",
+                      "https://boards.greenhouse.io/beta/jobs/12",
+                      "https://jobs.lever.co/zzz"]}, fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual([s["slug"] for s in out["slugs"]], ["acme", "beta"])
+
+    def test_url_seeds_need_the_ats_family_domain(self):
+        fetch = make_fetch({lever_url("acme"): ok([])})
+        code, out = self.run_collect({
+            "route": LEVER, "lists": [], "positions": POSITIONS, "date_posted": "", "now": NOW,
+            "slugs": ["https://jobs.lever.co/acme/1", "https://clever.com/evil", "https://notlever.co/evil"]}, fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual(fetch.calls, [lever_url("acme")])
+
+    def test_url_seeds_skip_lever_eu(self):
+        fetch = make_fetch({lever_url("acme"): ok([])})
+        code, out = self.run_collect({
+            "route": LEVER, "lists": [], "positions": POSITIONS, "date_posted": "", "now": NOW,
+            "slugs": ["https://jobs.lever.co/acme/1", "https://jobs.eu.lever.co/euco/2"]}, fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual(fetch.calls, [lever_url("acme")])
+
+    def test_excluded_tenants_are_never_requested(self):
+        csv_path = self.write("gh.csv", "slug\nOldCo\ngamma\n")
+        fetch = make_fetch({gh_url("gamma"): ok({"jobs": []})})
+        code, out = self.run_collect({
+            "route": GREENHOUSE, "lists": [csv_path], "positions": POSITIONS, "date_posted": "",
+            "now": NOW, "exclude": ["oldco"],
+            "slugs": ["oldco", "https://job-boards.greenhouse.io/OLDCO/jobs/1"]}, fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual(fetch.calls, [gh_url("gamma")])
+
     def test_bad_payload(self):
         good = {"route": GREENHOUSE, "slugs": [], "lists": [], "positions": POSITIONS,
                 "date_posted": "week", "now": NOW}
