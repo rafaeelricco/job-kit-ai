@@ -87,12 +87,24 @@ def parse(tokens: Sequence[str], dossiers: Sequence[str], has_posting: bool) -> 
     return {"select": select, "exclude": exclude, "top": top, "typesafe": typesafe}
 
 
+def _strings(payload: Dict[str, object], key: str) -> List[str]:
+    value = payload.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ArgsError(f"{key} must be a list of strings")
+    return value
+
+
 def main() -> int:
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-        output = parse(payload["tokens"], payload.get("dossiers", []), bool(payload.get("has_posting")))
+        if not isinstance(payload, dict) or "tokens" not in payload:
+            raise ArgsError("stdin must be an object with tokens")
+        has_posting = payload.get("has_posting", False)
+        if not isinstance(has_posting, bool):
+            raise ArgsError("has_posting must be true or false")
+        output = parse(_strings(payload, "tokens"), _strings(payload, "dossiers"), has_posting)
         code = 0
-    except (ArgsError, KeyError, TypeError, json.JSONDecodeError, UnicodeDecodeError) as error:
+    except (ArgsError, json.JSONDecodeError, UnicodeDecodeError) as error:
         output, code = {"error": str(error)}, 1
     sys.stdout.buffer.write(json.dumps(output, ensure_ascii=False).encode("utf-8") + b"\n")
     return code

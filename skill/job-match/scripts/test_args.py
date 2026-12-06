@@ -113,6 +113,14 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("--top", out["error"])
 
+    def test_malformed_payload_reports_error_json(self):
+        for payload in ({"tokens": ["--top", 3]}, {"tokens": "all"}, {"tokens": [], "dossiers": None},
+                        {"tokens": [], "has_posting": "false"}, {"dossiers": []}, []):
+            with self.subTest(payload=payload):
+                code, out = self.run_cli(payload)
+                self.assertEqual(code, 1)
+                self.assertIn("error", out)
+
 
 if __name__ == "__main__":
     unittest.main()
