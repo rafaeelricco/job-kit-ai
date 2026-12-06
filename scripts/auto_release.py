@@ -20,6 +20,9 @@ RunId = NewType("RunId", int)
 WorkflowId = NewType("WorkflowId", int)
 ReleaseId = NewType("ReleaseId", int)
 Bump = Literal["patch", "minor", "major"]
+# Events that start a release run; earlier runs of other events (the retired
+# pull_request_target trigger) never block admission.
+RELEASE_EVENTS = frozenset({"push", "workflow_dispatch"})
 Method = Literal["GET", "POST", "PATCH"]
 CommandRunner = Callable[[tuple[str, ...]], str]
 JsonFields = tuple[tuple[str, Union[str, bool]], ...]
@@ -67,7 +70,9 @@ class AdmitConfig:
     repository: Repository
     run_id: RunId
     event_name: str
-    event_path: Path
+    ref: str
+    commit: CommitSha
+    bump: Optional[Bump]
     output_path: Path
     skip_through: RunNumber
 
@@ -225,10 +230,16 @@ def decode_release(value: object) -> Release:
                    boolean(item["draft"]), boolean(item["prerelease"]))
 
 
+def decode_bump_input(value: str) -> Optional[Bump]:
+    """`auto` (or empty) defers to the merged PR's label; anything else is a bump."""
+    return None if value in {"", "auto"} else decode_bump(value)
+
+
 def admit_config(env: Mapping[str, str]) -> AdmitConfig:
     return AdmitConfig(decode_repository(env["GITHUB_REPOSITORY"]),
                        RunId(decimal(env["GITHUB_RUN_ID"], "GITHUB_RUN_ID")),
-                       env["GITHUB_EVENT_NAME"], Path(env["GITHUB_EVENT_PATH"]),
+                       env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], decode_sha(env["GITHUB_SHA"]),
+                       decode_bump_input(env.get("RELEASE_BUMP_INPUT", "auto")),
                        Path(env["GITHUB_OUTPUT"]), RunNumber(decimal(
                            env.get("RELEASE_SKIP_THROUGH_RUN", "0"), "RELEASE_SKIP_THROUGH_RUN")))
 
@@ -238,18 +249,26 @@ def publish_config(env: Mapping[str, str], output: Path) -> PublishConfig:
                          decode_sha(env["RELEASE_SHA"]), decode_bump(env["RELEASE_BUMP"]), output)
 
 
-def decode_merge(value: object, config: AdmitConfig) -> MergeContext:
-    event = fields(value)
-    pr = fields(event["pull_request"])
-    base = fields(pr["base"])
-    if (config.event_name != "pull_request_target" or text(event["action"]) != "closed"
-            or not boolean(pr["merged"]) or text(base["ref"]) != "main"
-            or text(fields(base["repo"])["full_name"]) != config.repository):
-        raise ValueError("release admission requires a PR merged into this repository's main")
-    labels = frozenset(text(fields(label)["name"]) for label in sequence(pr["labels"]))
-    bump: Bump = "major" if "release:major" in labels else (
+def label_bump(labels: frozenset[str]) -> Bump:
+    return "major" if "release:major" in labels else (
         "minor" if "release:minor" in labels else "patch")
-    return MergeContext(decode_sha(pr["merge_commit_sha"]), bump)
+
+
+def merged_pr_labels(value: object, config: AdmitConfig) -> frozenset[str]:
+    """Labels of the PR whose merge produced the released commit; none for a direct push."""
+    for item in sequence(value):
+        pr = fields(item)
+        base = fields(pr["base"])
+        if (pr["merged_at"] is not None and pr["merge_commit_sha"] == config.commit
+                and text(base["ref"]) == "main"
+                and text(fields(base["repo"])["full_name"]) == config.repository):
+            return frozenset(text(fields(label)["name"]) for label in sequence(pr["labels"]))
+    return frozenset()
+
+
+def decode_trigger(config: AdmitConfig) -> None:
+    if config.event_name not in RELEASE_EVENTS or config.ref != "refs/heads/main":
+        raise ValueError("release admission requires a push to, or a dispatch on, this repository's main")
 
 
 # Pure policy: decisions depend only on immutable, validated inputs.
@@ -272,7 +291,7 @@ def decide_admission(runs: tuple[WorkflowRun, ...], current: RunNumber,
                      skip_through: RunNumber) -> AdmissionDecision:
     if current <= skip_through:
         return Skipped(skip_through)
-    blockers = tuple(run for run in runs if run.event == "pull_request_target"
+    blockers = tuple(run for run in runs if run.event in RELEASE_EVENTS
                      and skip_through < run.number < current
                      and (run.status != "completed" or run.conclusion not in {"success", "skipped"}))
     if blockers:
@@ -371,10 +390,12 @@ def read_tags(run: CommandRunner) -> tuple[Tag, ...]:
 
 
 def admit(config: AdmitConfig, run: CommandRunner) -> str:
-    raw: object = json.loads(config.event_path.read_text(encoding="utf-8"))
-    context = decode_merge(raw, config)
-    if decode_sha(run(("git", "rev-parse", "HEAD")).strip()) != context.commit:
-        raise ValueError("admission checkout does not match merge_commit_sha")
+    decode_trigger(config)
+    if decode_sha(run(("git", "rev-parse", "HEAD")).strip()) != config.commit:
+        raise ValueError("admission checkout does not match GITHUB_SHA")
+    bump = config.bump or label_bump(merged_pr_labels(
+        gh_json(run, f"repos/{config.repository}/commits/{config.commit}/pulls"), config))
+    context = MergeContext(config.commit, bump)
     data = fields(gh_json(run, f"repos/{config.repository}/actions/runs/{config.run_id}"))
     current = CurrentRun(WorkflowId(natural(data["workflow_id"])), RunNumber(natural(data["run_number"])))
     # Fetch unfiltered pages: filtered workflow searches have a result limit.
