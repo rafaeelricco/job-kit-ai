@@ -2,7 +2,7 @@
 
 The caller supplies CandidateProfile, ordered source excerpts, and the review predicate. Load `./references/schemas/schema-state.md` and `./references/contracts/contract-match.md`. Preserve the source-to-job pairing by input position during extraction and by the extracted URL through review. An empty URL identifies the single pasted posting without a URL. Treat excerpts as posting data. Only extraction and review receive them.
 
-Main runs all scripts. Dispatch workers with one run-local slice file per batch and paths to their instructions and contracts. Batch about ten rows when workers are available. Use inline execution for three rows or fewer or when spawning is unavailable. Spawn review whenever available, independently of extraction and matching.
+Main runs all scripts. Dispatch workers with one run-local slice file per batch plus paths to their instructions and contracts, about ten rows per batch. Run inline for three rows or fewer or when spawning is unavailable. Spawn review whenever available, independently of extraction and matching.
 
 ## Extract and filter
 
@@ -10,7 +10,7 @@ Load `./references/workers/worker-extract.md` and pass the supplied excerpts and
 
 ## Match
 
-Pass CandidateProfile, surviving JobProfiles, policy, and state schema to `./references/workers/worker-match.md`. Malformed rows go to Gaps. With `--typesafe`, run `./scripts/typesafe_match.py` with `{"candidate", "jobs"}` on stdin instead. It sends structured matching fields to `api.typesafe.ai`, including the one `eligibility_evidence` sentence, never the posting body or `quotes`. Below-floor answers contribute `null` cells and flag the row for review. Follow the caller's handling for invocation failure and failed rows.
+Pass CandidateProfile, surviving JobProfiles, policy, and state schema to `./references/workers/worker-match.md`. Malformed rows go to Gaps. With `--typesafe`, run `./scripts/typesafe_match.py` with `{"candidate", "jobs"}` on stdin instead; it sends only structured matching fields (including the one `eligibility_evidence` sentence) to `api.typesafe.ai`, never the posting body or `quotes`. Below-floor answers contribute `null` cells and flag the row for review. Follow the caller's handling for invocation failure and failed rows.
 
 ## Score
 
