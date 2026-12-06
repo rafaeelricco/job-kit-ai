@@ -37,8 +37,9 @@ source tokens; it is not a Fact source and contains no finished resume prose.
 - `profile_term` is the candidate token for `held`, otherwise `null`.
 - Requirement terms come only from the corresponding JobProfile list.
 - Priority roles are exact CandidateProfile company/position pairs and match only
-  on `role_type` or `seniority`. `role_type` uses contract-match's normalized
-  whole-position phrase within the JobProfile title. `seniority` uses the same
+  on `role_type` or `seniority`. `role_type` matches the position against the
+  JobProfile title per `scripts/score.py` `role_type_points`
+  (`job-store/scripts/roles.py` `role_match`). `seniority` uses the same
   or a one-step neighbor on its intern–junior–mid–senior–staff–principal ladder.
   An empty `priority_roles` list is valid only when no candidate role matches.
 - Warning codes are `candidate_skills_empty`, `no_required_skills`, or
