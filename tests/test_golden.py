@@ -28,13 +28,6 @@ from harness import REPO, run_cli  # noqa: E402
 GOLDEN: Path = Path(__file__).resolve().parent / "golden"
 FIELDS: Tuple[str, ...] = ("script", "argv", "stdin", "exit", "stdout")
 
-# check_parse.py: the fixture ``check_parse_shape_error`` sends a malformed
-# expectation payload (``identity`` a string, not an array), which fails shape
-# validation and returns before the script ever shells out. That branch is
-# deterministic on any machine, so the suite never depends on whether pdftotext
-# is installed.
-
-
 def _fixture_object(path: Path) -> Dict[str, object]:
     """Read one fixture file, raising ValueError unless it is a JSON object."""
     try:

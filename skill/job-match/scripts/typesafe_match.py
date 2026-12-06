@@ -381,7 +381,6 @@ _JOB_SCHEMA = {
     "url": str,
     "company": str,
     "title": str,
-    "scout_score": _OPTIONAL_INT,
     "seniority": _OPTIONAL_STRING,
     "work_model": _OPTIONAL_STRING,
     "location": _OPTIONAL_STRING,

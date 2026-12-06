@@ -73,7 +73,6 @@ Environment:
 
 JOB_KIT_REF is no longer supported when fetching. Use JOB_KIT_VERSION for a
 published release, or run scripts/install.sh from a local source checkout.
-Legacy source/Git caches are backed up beside JOB_KIT_HOME during migration.
 
 Install keeps the cache (agent skills symlink into it; Aside ownership
 markers point at it). Uninstall leaves the cache unless full
@@ -102,24 +101,6 @@ scripts/uninstall.sh
 skill/job-profile/SKILL.md
 skill/job-scout/SKILL.md"
 
-# Ownership signature for caches predating the unified uninstaller: the same
-# set minus `scripts/uninstall.sh`, which those revisions never shipped. Only
-# the migration refresh in `ensure_kit_cache` may use it, and only after a
-# channel `uninstall.sh` has already proved the tree is an older job-kit.
-KIT_LEGACY_OWNERSHIP_FILES="scripts/agents/install.sh scripts/agents/lib.sh
-scripts/aside/install.sh scripts/aside/lib.sh
-skill/job-profile-init/SKILL.md
-skill/job-scout/SKILL.md"
-
-# Ownership signature for caches shipped before the profile/captcha rename.
-# ensure_kit_cache uses this to refresh trees that still have job-profile-init.
-KIT_PREVIOUS_OWNERSHIP_FILES="scripts/agents/install.sh scripts/agents/lib.sh
-scripts/aside/install.sh scripts/aside/lib.sh
-scripts/install.sh
-scripts/uninstall.sh
-skill/job-profile-init/SKILL.md
-skill/job-scout/SKILL.md"
-
 # Full layout expected after fetch / before install: ownership files plus every
 # skill this revision ships. Post-fetch validation uses this set so an invalid
 # download cannot replace the cache with a tree missing a new skill.
@@ -144,8 +125,6 @@ skill/job-resume-review/references/research.md
 skill/job-resume-review/references/flow-job-resume-review.md
 skill/job-resume-review/scripts/review_score.py
 skill/job-resume-review/scripts/scan_cv.py
-skill/job-list/SKILL.md
-skill/job-list/references/flows/flow-job-list.md
 skill/job-match/SKILL.md
 skill/job-match/references/flows/flow-job-list.md
 skill/job-match/references/formats/format-views.md
@@ -167,7 +146,6 @@ skill/job-resume-refine/scripts/evaluate_pdf.py
 skill/job-store/scripts/normalize_url.py
 skill/job-store/scripts/validate_extract.py
 skill/job-store/scripts/validate_dossier.py
-skill/job-store/scripts/normalize_source.py
 skill/job-humanize/scripts/detect.py
 skill/job-stories/SKILL.md
 skill/job-stories/references/flows/flow-stories.md
@@ -220,7 +198,7 @@ kit_paths_missing() {
   done
 }
 
-# kit_owned_missing DIR — pre-fetch / purge ownership (legacy caches pass).
+# kit_owned_missing DIR — pre-fetch / purge ownership (older bundles pass).
 kit_owned_missing() { kit_paths_missing "$1" "${KIT_OWNERSHIP_FILES}"; }
 
 # kit_checkout_missing DIR — full post-fetch / pre-install layout.
@@ -290,13 +268,13 @@ release_archive_safe() {
   ' "${stage}/entry-types"
 }
 
-# fetch_kit DEST [OWNERSHIP_FILES]
+# fetch_kit DEST
 # Downloads a release, verifies its checksum/version/layout, then swaps it into
-# the same physical path. Legacy caches keep a sibling backup; bundle updates
-# remove their temporary backup after success. All staging is cleaned on exit.
+# the same physical path. Only a prior release bundle may be replaced; its
+# temporary backup is removed after success. All staging is cleaned on exit.
 fetch_kit() (
-  local dest files missing parent stage version asset base archive expected actual
-  local payload backup="" retain_backup=1
+  local dest missing parent stage version asset base archive expected actual
+  local payload backup=""
   [ -z "${JOB_KIT_REF:-}" ] \
     || die "JOB_KIT_REF is no longer supported; use JOB_KIT_VERSION=vX.Y.Z for a published release, or scripts/install.sh from a local source checkout"
   version="${JOB_KIT_VERSION}"
@@ -305,24 +283,19 @@ fetch_kit() (
       || die "JOB_KIT_VERSION must be latest or a release tag vX.Y.Z (got: ${version})"
   fi
   dest="$(resolve_cache_path "$1")"
-  files="${2:-${KIT_OWNERSHIP_FILES}}"
   if [ -L "${dest}" ] || [ -e "${dest}" ]; then
-    missing="$(kit_paths_missing "${dest}" "${files}")"
+    # Only a prior release bundle can be replaced. Judge it by what every bundle
+    # has shipped (VERSION, ownership files, no .git), not by this revision's
+    # KIT_REQUIRED_FILES, so an older bundle that predates a new skill still
+    # upgrades. A source checkout is refused.
+    missing="$(kit_owned_missing "${dest}")"
+    if [ -z "${missing}" ] && ! release_version_file "${dest}/VERSION" >/dev/null; then
+      missing="VERSION"
+    fi
     [ -z "${missing}" ] \
       || die "cache path exists and is not a job-kit installation (missing ${missing}): ${dest}"
-    if [ -L "${dest}/.git" ] || { [ -e "${dest}/.git" ] && [ ! -d "${dest}/.git" ]; }; then
-      die "cannot migrate a cache with a .git file or symlink: ${dest}; use a separate JOB_KIT_HOME or install from the local checkout"
-    fi
-    # Only a prior release bundle can be discarded after an update. Judge it by
-    # what every bundle has shipped (VERSION, ownership files, no .git), not by
-    # this revision's KIT_REQUIRED_FILES: a release that adds a required file
-    # must not turn the next upgrade of an older bundle into a legacy
-    # migration. A source checkout, including one with local edits, keeps its
-    # full backup.
-    if [ ! -e "${dest}/.git" ] \
-      && release_version_file "${dest}/VERSION" >/dev/null \
-      && [ -z "$(kit_owned_missing "${dest}")" ]; then
-      retain_backup=0
+    if [ -L "${dest}/.git" ] || [ -e "${dest}/.git" ]; then
+      die "cache path exists and is a source checkout, not a job-kit release bundle: ${dest}; use a separate JOB_KIT_HOME or install from the local checkout"
     fi
   fi
   have tar || die "need tar to install a job-kit release"
@@ -387,11 +360,7 @@ fetch_kit() (
     die "failed to install bundle at ${dest}"
   fi
   if [ -n "${backup}" ]; then
-    if [ "${retain_backup}" -eq 1 ]; then
-      echo "legacy installation backed up at: ${backup}"
-    else
-      rm -rf "${backup}" || die "bundle installed, but failed to remove previous bundle backup: ${backup}"
-    fi
+    rm -rf "${backup}" || die "bundle installed, but failed to remove previous bundle backup: ${backup}"
   fi
   echo "installed bundle: ${dest} @ ${version}"
 )
@@ -399,7 +368,7 @@ fetch_kit() (
 # require_checkout DIR
 # Fails unless DIR has the full layout the channel installers expect for this
 # revision (KIT_REQUIRED_FILES). Use after fetch, not as a pre-fetch ownership
-# gate — legacy caches may lack skills added later.
+# gate — older bundles may lack skills added later.
 # Side effects: none.
 require_checkout() {
   local dir="$1" missing
@@ -410,7 +379,7 @@ require_checkout() {
 # ensure_kit_cache DEST
 # Ensures DEST is kit-owned and usable for uninstall (or freshly fetched).
 # Absent → fetch_kit + full require_checkout. Present → ownership signature
-# (legacy caches without newer skills still pass; do not force a refresh —
+# (older bundles without newer skills still pass; do not force a refresh —
 # agent symlink ownership strings match install's pwd -P path), then a
 # feature-detect that the cached uninstaller accepts `browser-use` so a
 # pre-this-channel cache is refreshed before that target is forwarded.
@@ -426,35 +395,6 @@ ensure_kit_cache() {
   dest="$(resolve_cache_path "${raw}")"
   missing="$(kit_owned_missing "${dest}")"
   if [ -n "${missing}" ]; then
-    # Caches from before the profile/captcha skill rename still have
-    # skill/job-profile-init/SKILL.md as the ownership probe.
-    if [ -z "$(kit_paths_missing "${dest}" "${KIT_PREVIOUS_OWNERSHIP_FILES}")" ]; then
-      echo "refreshing kit cache (skill names changed): ${dest}"
-      fetch_kit "${raw}" "${KIT_PREVIOUS_OWNERSHIP_FILES}"
-      require_checkout "${raw}"
-      return 0
-    fi
-    # Pre-single-uninstall caches still have channel uninstall.sh; refresh once,
-    # probing with the legacy signature so the refresh is not rejected for the
-    # very file it exists to install.
-    if [ -z "$(kit_paths_missing "${dest}" "${KIT_LEGACY_OWNERSHIP_FILES}")" ] \
-      && { [ -f "${dest}/scripts/aside/uninstall.sh" ] || [ -f "${dest}/scripts/agents/uninstall.sh" ]; }; then
-      echo "refreshing kit cache (uninstall layout changed): ${dest}"
-      fetch_kit "${raw}" "${KIT_LEGACY_OWNERSHIP_FILES}"
-      require_checkout "${raw}"
-      return 0
-    fi
-    # Caches from after unified uninstall but before unified install lack
-    # scripts/install.sh. Prove with the ownership set minus that file.
-    if [ ! -f "${dest}/scripts/install.sh" ] \
-      && [ -z "$(kit_paths_missing "${dest}" "${KIT_LEGACY_OWNERSHIP_FILES}
-scripts/uninstall.sh")" ]; then
-      echo "refreshing kit cache (install layout changed): ${dest}"
-      fetch_kit "${raw}" "${KIT_LEGACY_OWNERSHIP_FILES}
-scripts/uninstall.sh"
-      require_checkout "${raw}"
-      return 0
-    fi
     die "cache path exists and is not a job-kit installation (missing ${missing}): ${dest}"
   fi
   # Unified-layout caches from before this channel accept the ownership

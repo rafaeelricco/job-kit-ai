@@ -71,7 +71,6 @@ plan_rows_agent_home() {
         dest="$(skill_dest "${override}" "${name}")"
         plan_row_agent "${dest}" "${name}" "${source}"
       done
-      plan_rows_legacy_agent_skills "${override}" "${repo}"
       exit 0
     fi
     for target in ${AGENT_TARGETS}; do
@@ -89,13 +88,12 @@ plan_rows_agent_home() {
         dest="$(skill_dest "${root}" "${name}")"
         plan_row_agent "${dest}" "${name}" "${source}"
       done
-      plan_rows_legacy_agent_skills "${root}" "${repo}"
     done
   )
 }
 
 # install_agent_home — apply the agents channel. No plan.
-# Args: none. Side effects: mkdir, symlink, remove kit-owned legacy paths.
+# Args: none. Side effects: mkdir, symlink.
 # Needs at least one home installed; zero is an error naming the expected dirs.
 install_agent_home() {
   local repo="${REPO_ROOT}"
@@ -124,7 +122,6 @@ install_agent_home() {
         exit 1
       fi
     done
-    remove_legacy_codex_skills_dir "${repo}" || exit 1
     if [ "${linked}" -eq 0 ]; then
       echo "error: no agent targets installed (need parent dirs or CLAUDE_SKILLS)" >&2
       echo "  expected one of: ~/.claude  ~/.agents  ~/.grok  ~/.hermes" >&2

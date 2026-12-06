@@ -26,7 +26,7 @@ Print a short **Lifecycle** header from frontmatter before the body sections:
 `first_seen`, `last_seen`, `url`, `channel`, `source`, and `incomplete` when set.
 
 Print the dossier's own sections in its own order — `## Posting` (or, on an
-`incomplete` legacy dossier, whatever summary sections it carries), then the
+`incomplete` job-apply stub, its stub body), then the
 application log. The log
 may hold `#### Application {date}` and `#### Inbox {date}` records; print them in
 place, whole. Print verbatim: no reformatting, no summary of the posting, no recomputed

@@ -28,13 +28,10 @@ WINDOWS = {"24_hours": 1, "week": 7, "month": 31, "all_time": None, "": None}
 def window(date_posted: object) -> Optional[int]:
     """Days in the `date_posted` window; None is no bound.
 
-    A legacy bool map reads as its one true key; `all_time`, empty, `false`,
-    null, or a map with no true key → no bound. Anything else raises ValueError.
+    `all_time`, empty, or null → no bound. Anything else raises ValueError.
     """
-    if date_posted is None or date_posted is False:
+    if date_posted is None:
         return None
-    if isinstance(date_posted, dict):
-        date_posted = next((k for k, v in date_posted.items() if v is True), "")
     if not isinstance(date_posted, str) or date_posted not in WINDOWS:
         raise ValueError("date_posted must be one of 24_hours, week, month, all_time or empty")
     return WINDOWS[date_posted]

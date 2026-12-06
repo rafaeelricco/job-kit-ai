@@ -31,9 +31,9 @@ Usage: uninstall.ps1                 # interactive menu (console required)
        uninstall.ps1 -h|--help
 
 Targets:
-  aside        Aside skills (job-company-scout, job-scout, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-list, job-match, job-stories, job-inbox, job-humanize, job-store)
-  agents       Coding-agent skills (job-company-scout, job-profile, job-list,
-               job-match, job-stories, job-inbox, job-humanize,
+  aside        Aside skills (job-company-scout, job-scout, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store)
+  agents       Coding-agent skills (job-company-scout, job-profile, job-match,
+               job-stories, job-inbox, job-humanize,
                job-store, job-resume-refine, job-resume-review)
   browser-use  Browser skills (job-scout, job-apply, job-prep) in coding-agent homes, plus
                the browser-use driver: its skill, its CLI, its state directory.
@@ -174,9 +174,8 @@ function Get-ProfileProbeMissing {
   if (-not (Test-Path -LiteralPath (Join-Path $Dir 'data\job_search.yaml') -PathType Leaf)) {
     return 'data/job_search.yaml'
   }
-  if (-not (Test-Path -LiteralPath (Join-Path $Dir 'data\answers.yaml') -PathType Leaf) -and
-      -not (Test-Path -LiteralPath (Join-Path $Dir 'data\candidate.yaml') -PathType Leaf)) {
-    return 'data/answers.yaml or data/candidate.yaml'
+  if (-not (Test-Path -LiteralPath (Join-Path $Dir 'data\answers.yaml') -PathType Leaf)) {
+    return 'data/answers.yaml'
   }
   return ''
 }
@@ -241,37 +240,8 @@ function Get-PlanRowsAside {
   $destRoot = Resolve-AsideSkillsRoot
   $rows = New-Object System.Collections.Generic.List[object]
   $rows.Add((New-PlanRow 'H' 'aside' $destRoot)) | Out-Null
-  foreach ($name in $script:AsideLegacySkillNames) {
-    $row = New-UninstallAsideSkillRow (Get-SkillDest $destRoot $name) $name 'legacy'
-    if ($row) { $rows.Add($row) | Out-Null }
-  }
   foreach ($name in $script:AsideSkillNames) {
     $row = New-UninstallAsideSkillRow (Get-SkillDest $destRoot $name) $name 'current'
-    if ($row) { $rows.Add($row) | Out-Null }
-  }
-  $account = '0'
-  if ($env:ASIDE_ACCOUNT) { $account = $env:ASIDE_ACCOUNT }
-  $userRoot = Join-Path $script:KitHome ".aside\u\$account\skills\user"
-  if (-not (Test-Path -LiteralPath $userRoot -PathType Container)) {
-    return $rows
-  }
-  $rows.Add((New-PlanRow 'H' 'aside (legacy user root)' $userRoot)) | Out-Null
-  foreach ($name in $script:AsideLegacySkillNames) {
-    $row = New-UninstallAsideSkillRow (Get-SkillDest $userRoot $name) $name 'legacy'
-    if ($row) { $rows.Add($row) | Out-Null }
-  }
-  # Same physical tree as dest (ASIDE_SKILLS override): legacy only, skip current.
-  $sameTree = $false
-  if (Test-Path -LiteralPath $destRoot -PathType Container) {
-    $userPhys = Resolve-PhysicalPath $userRoot
-    $destPhys = Resolve-PhysicalPath $destRoot
-    if (Test-PathsEqual $userPhys $destPhys) { $sameTree = $true }
-  } elseif (Test-PathsEqual $userRoot $destRoot) {
-    $sameTree = $true
-  }
-  if ($sameTree) { return $rows }
-  foreach ($name in $script:AsideSkillNames) {
-    $row = New-UninstallAsideSkillRow (Get-SkillDest $userRoot $name) $name 'current'
     if ($row) { $rows.Add($row) | Out-Null }
   }
   return $rows
@@ -280,25 +250,10 @@ function Get-PlanRowsAside {
 function Uninstall-Aside {
   $destRoot = Resolve-AsideSkillsRoot
   Write-Host "== job-kit Aside uninstall for $destRoot =="
-  Unlink-AsideLegacySkills $destRoot $script:RepoRoot
   foreach ($name in $script:AsideSkillNames) {
     Unlink-AsideSkill (Get-SkillDest $destRoot $name) $script:RepoRoot $name
   }
-  Remove-AsideLegacyUserSkills $script:RepoRoot $destRoot $script:AsideSkillNames
   Write-Host "Uninstall completed for $destRoot"
-}
-
-# New-PlanRowWorkerAgentRemoval
-# I remove copy | N not kit-owned | N not installed.
-function New-PlanRowWorkerAgentRemoval {
-  $dest = Get-WorkerAgentDest
-  if (Test-WorkerAgentMarked $dest) {
-    return (New-PlanRow 'I' 'remove copy' $dest)
-  }
-  if ((Test-Path -LiteralPath $dest) -or (Test-ReparsePoint $dest)) {
-    return (New-PlanRow 'N' 'not kit-owned' $dest)
-  }
-  return (New-PlanRow 'N' 'not installed' $dest)
 }
 
 function Get-PlanRowsAgents {
@@ -310,7 +265,7 @@ function Get-PlanRowsAgents {
   }
   if ($override) {
     $rows.Add((New-PlanRow 'H' 'agents (override)' $override)) | Out-Null
-    $names = $script:LegacySkillNames + @(Get-AgentsNamesForRoot $override $script:RepoRoot)
+    $names = @(Get-AgentsNamesForRoot $override $script:RepoRoot)
     foreach ($name in $names) {
       $row = New-UninstallSkillRow (Get-SkillDest $override $name) $name 'current'
       if ($row) { $rows.Add($row) | Out-Null }
@@ -326,23 +281,8 @@ function Get-PlanRowsAgents {
       continue
     }
     $rows.Add((New-PlanRow 'H' "agents - $label" $root)) | Out-Null
-    foreach ($name in $script:LegacySkillNames) {
-      $row = New-UninstallSkillRow (Get-SkillDest $root $name) $name 'legacy'
-      if ($row) { $rows.Add($row) | Out-Null }
-    }
     foreach ($name in @(Get-AgentsNamesForRoot $root $script:RepoRoot)) {
       $row = New-UninstallSkillRow (Get-SkillDest $root $name) $name 'current'
-      if ($row) { $rows.Add($row) | Out-Null }
-    }
-    if ($target -eq 'claude') {
-      $rows.Add((New-PlanRowWorkerAgentRemoval)) | Out-Null
-    }
-  }
-  $legacyRoot = Join-Path $script:KitHome '.codex\skills'
-  if ((Test-Path -LiteralPath $legacyRoot) -or (Test-ReparsePoint $legacyRoot)) {
-    $rows.Add((New-PlanRow 'H' 'agents (legacy Codex root)' $legacyRoot)) | Out-Null
-    foreach ($name in ($script:SkillNames + $script:LegacySkillNames)) {
-      $row = New-UninstallSkillRow (Get-SkillDest $legacyRoot $name) $name 'legacy'
       if ($row) { $rows.Add($row) | Out-Null }
     }
   }
@@ -366,13 +306,6 @@ function Add-BrowserSharedDepRows {
   }
 }
 
-function Get-BrowserLegacySkillNamesForUninstall {
-  if ($script:UninstallTargets -contains 'agents') {
-    return @($script:BrowserLegacySkillNames | Where-Object { $_ -ne 'job-profile-root' })
-  }
-  return $script:BrowserLegacySkillNames
-}
-
 function Get-PlanRowsBrowserUse {
   $rows = New-Object System.Collections.Generic.List[object]
   $state = Get-BrowserHarnessState
@@ -388,10 +321,6 @@ function Get-PlanRowsBrowserUse {
       $row = New-UninstallSkillRow (Get-SkillDest $override $name) $name 'current'
       if ($row) { $rows.Add($row) | Out-Null }
     }
-    foreach ($name in (Get-BrowserLegacySkillNamesForUninstall)) {
-      $row = New-UninstallSkillRow (Get-SkillDest $override $name) $name 'legacy'
-      if ($row) { $rows.Add($row) | Out-Null }
-    }
     Add-BrowserSharedDepRows $rows $override
   } else {
     foreach ($target in $script:AgentTargets) {
@@ -405,10 +334,6 @@ function Get-PlanRowsBrowserUse {
       $rows.Add((New-PlanRow 'H' "browser-use - $label" $root)) | Out-Null
       foreach ($name in $script:BrowserSkillNames) {
         $row = New-UninstallSkillRow (Get-SkillDest $root $name) $name 'current'
-        if ($row) { $rows.Add($row) | Out-Null }
-      }
-      foreach ($name in (Get-BrowserLegacySkillNamesForUninstall)) {
-        $row = New-UninstallSkillRow (Get-SkillDest $root $name) $name 'legacy'
         if ($row) { $rows.Add($row) | Out-Null }
       }
       Add-BrowserSharedDepRows $rows $root
@@ -554,24 +479,16 @@ function Uninstall-Agents {
     Write-Host "== $label ($destRoot) =="
     try {
       Uninstall-SkillsFrom $destRoot $script:RepoRoot @(Get-AgentsNamesForRoot $destRoot $script:RepoRoot)
-      if ($target -eq 'claude') {
-        Remove-WorkerAgent
-      }
     } catch {
       Write-KitDie $_.Exception.Message
     }
-  }
-  try {
-    Remove-LegacyCodexSkillsDir $script:RepoRoot
-  } catch {
-    Write-KitDie $_.Exception.Message
   }
   Write-Host 'Uninstall completed'
 }
 
 function Unlink-BrowserSkillsFrom {
   param([string]$Root)
-  foreach ($n in ($script:BrowserSkillNames + @(Get-BrowserLegacySkillNamesForUninstall))) {
+  foreach ($n in $script:BrowserSkillNames) {
     Unlink-Skill (Get-SkillDest $Root $n) $script:RepoRoot $n
   }
   $agentsOwned = Test-AgentsHomeOwned $Root $script:RepoRoot
@@ -696,7 +613,7 @@ delete $target yourself, or remove the link
       if ($missing) {
         Write-KitDie @"
 refusing to delete profile root named by ${file}: $path
-missing or unreadable: $missing (a profile holds data/job_search.yaml plus data/answers.yaml or data/candidate.yaml)
+missing or unreadable: $missing (a profile holds data/job_search.yaml plus data/answers.yaml)
 fix or remove the pointer, or delete $path yourself
 "@
       }
@@ -809,13 +726,6 @@ function Get-KitOwnedMissing {
       if (Test-ReparsePoint $cur) { return ($rel -replace '\\', '/') }
     }
     if (-not (Test-Path -LiteralPath (Join-Path $Dir $rel) -PathType Leaf)) {
-      $init = Join-Path $Dir 'skill\job-profile-init\SKILL.md'
-      if ($rel -eq 'skill\job-profile\SKILL.md' `
-        -and -not (Test-ReparsePoint (Join-Path $Dir 'skill\job-profile-init')) `
-        -and -not (Test-ReparsePoint $init) `
-        -and (Test-Path -LiteralPath $init -PathType Leaf)) {
-        continue
-      }
       return ($rel -replace '\\', '/')
     }
   }
@@ -834,7 +744,7 @@ function Get-LinksOwnedBy {
 
   function script:Add-ScanRoot {
     param([string]$R)
-    foreach ($n in ($script:AllSkillNames + $script:LegacySkillNames)) {
+    foreach ($n in $script:AllSkillNames) {
       $p = Get-SkillDest $R $n
       $hit = Get-OwnedByRoot $p $n @($Dest, $phys)
       if ($hit) { $found.Add($hit) | Out-Null }
@@ -843,7 +753,7 @@ function Get-LinksOwnedBy {
 
   function script:Add-AsideScanRoot {
     param([string]$R)
-    foreach ($n in ($script:AsideSkillNames + $script:AsideLegacySkillNames)) {
+    foreach ($n in $script:AsideSkillNames) {
       $p = Get-SkillDest $R $n
       $hit = Get-OwnedByRoot $p $n @($Dest, $phys)
       if ($hit) { $found.Add($hit) | Out-Null }
@@ -859,10 +769,6 @@ function Get-LinksOwnedBy {
       $skipScan = $true
     }
     if (-not $skipScan) { script:Add-ScanRoot $root }
-  }
-  $legacy = Join-Path $script:KitHome '.codex\skills'
-  if ($Scope -ne 'survivors' -or $override) {
-    script:Add-ScanRoot $legacy
   }
 
   # Aside copies point at the cache too (scripts/uninstall.sh:1224-1293). Read
@@ -885,14 +791,12 @@ function Get-LinksOwnedBy {
     foreach ($dir in $accountDirs) {
       # scope=survivors: Uninstall-Aside reaches only ASIDE_ACCOUNT, so every
       # other account survives it. An override sends the unlink phase to that
-      # root instead, so skills\builtin is not covered by the exemption;
-      # Remove-AsideLegacyUserSkills clears skills\user either way.
+      # root instead, so skills\builtin is not covered by the exemption.
       if ($Scope -eq 'survivors' -and (Split-Path $dir -Leaf) -eq $account) {
         if ($asideOverride) { script:Add-AsideScanRoot (Join-Path $dir 'skills\builtin') }
         continue
       }
       script:Add-AsideScanRoot (Join-Path $dir 'skills\builtin')
-      script:Add-AsideScanRoot (Join-Path $dir 'skills\user')
     }
   }
   return $found.ToArray()

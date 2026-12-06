@@ -25,7 +25,6 @@ CHANNEL: Tuple[str, ...] = ("ats", "direct_email", "dm_request", "founder")
 ELIGIBILITY: Tuple[str, ...] = ("confirmed", "incompatible", "unknown")
 MARKER = "<!-- scout never writes below this line -->"
 POSTING = "## Posting"
-LEGACY: Tuple[str, ...] = ("## Verdict", "## Posting facts", "## The role", "## Provenance", "## From the posting")
 # A page expander left in the text: "… Show more" at the end, or the expander alone on
 # the last line. A bare trailing ellipsis is ordinary prose and passes.
 CLIPPED = re.compile(r"(?:(?:…|\.\.\.)\s*|^\s*)(?:read|show|see) more\s*$", re.IGNORECASE)
@@ -80,12 +79,11 @@ def validate(text: str) -> List[str]:
 def posting_errors(scout: List[str], incomplete: bool) -> List[str]:
     """Scout-owned body: a complete `## Posting`, or a dossier flagged incomplete.
 
-    An incomplete dossier (a job-apply stub, or a legacy summary whose posting
-    closed before backfill) may carry any prior body.
+    An incomplete dossier (a job-apply stub) may carry any prior body.
     """
     if incomplete:
         return []
-    errors = ["legacy section {0}".format(h) for h in LEGACY if h in scout]
+    errors: List[str] = []
     if POSTING not in scout:
         return errors + ["posting: no {0} section".format(POSTING)]
     body = scout[scout.index(POSTING) + 1:]

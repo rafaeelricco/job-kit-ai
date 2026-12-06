@@ -358,10 +358,6 @@ def _slug(value):
     return re.sub(r"[^a-z0-9]+", "-", str(value).lower()).strip("-")
 
 
-def _decision_status(value):
-    return value.get("status") if isinstance(value, dict) else None
-
-
 def _validate_result(result, document=None):
     _require_mapping(result, "result")
     if result.get("kind") not in ("item", "source", "company"):
@@ -693,13 +689,6 @@ def _row_instance(pack, row):
     return None
 
 
-def _all_company_refs(document, key):
-    for pack in document.get("packs", []):
-        if pack.get("managed_by") == _MANAGED and pack.get("company_id") == key:
-            yield "pack", pack, None
-        for row in pack.get("boards", []) or []:
-            if row.get("managed_by") == _MANAGED and row.get("company_id") == key:
-                yield "board", pack, row
 
 
 def _update_rekey_references(document, old_key, new_key, name):

@@ -25,10 +25,7 @@ Dossier shape, ownership, and writer-specific mutations live in
    `job-store/scripts/validate_dossier.py` (launcher per
    `job-store/references/schemas/schema-dossier.md` "URL normalize"). Any
    error, a `validate_error`, or an unreadable script → delete the place file,
-   release, and STOP naming each error. The dossier stays as it was. A
-   dossier still in the legacy shape (frontmatter `score` / `bucket`) fails
-   here on any write: name `job-store/scripts/migrate_dossier.py`, which moves
-   it onto the current frontmatter without touching its body.
+   release, and STOP naming each error. The dossier stays as it was.
 
 6. Re-check owner. Update uses atomic `mv`. Create uses hard-link then unlink;
    a taken name retries `-2`, `-3`. Never use `mv -n`.

@@ -74,17 +74,6 @@ $script:KitOwnershipFiles = @(
   'skill\job-scout\SKILL.md'
 )
 
-$script:KitPreviousOwnershipFiles = @(
-  'scripts\agents\install.sh',
-  'scripts\agents\lib.sh',
-  'scripts\aside\install.sh',
-  'scripts\aside\lib.sh',
-  'scripts\install.sh',
-  'scripts\uninstall.sh',
-  'skill\job-profile-init\SKILL.md',
-  'skill\job-scout\SKILL.md'
-)
-
 $script:KitRequiredFiles = $script:KitOwnershipFiles + @(
   'scripts\common.sh',
   'scripts\browser-use\install.sh',
@@ -103,8 +92,6 @@ $script:KitRequiredFiles = $script:KitOwnershipFiles + @(
   'skill\job-resume-review\references\flow-job-resume-review.md',
   'skill\job-resume-review\scripts\review_score.py',
   'skill\job-resume-review\scripts\scan_cv.py',
-  'skill\job-list\SKILL.md',
-  'skill\job-list\references\flows\flow-job-list.md',
   'skill\job-match\SKILL.md',
   'skill\job-match\references\flows\flow-job-list.md',
   'skill\job-match\references\formats\format-views.md',
@@ -126,7 +113,6 @@ $script:KitRequiredFiles = $script:KitOwnershipFiles + @(
   'skill\job-store\scripts\normalize_url.py',
   'skill\job-store\scripts\validate_extract.py',
   'skill\job-store\scripts\validate_dossier.py',
-  'skill\job-store\scripts\normalize_source.py',
   'skill\job-humanize\scripts\detect.py',
   'skill\job-stories\SKILL.md',
   'skill\job-stories\references\flows\flow-stories.md',
@@ -196,8 +182,8 @@ Environment:
 
 JOB_KIT_REF is no longer supported for fetching. Use JOB_KIT_VERSION for a
 released tag, or run a local checkout for branch development.
-The installed version is recorded in JOB_KIT_HOME\VERSION. Legacy checkouts
-are preserved in a sibling backup when first replaced by a release bundle.
+The installed version is recorded in JOB_KIT_HOME\VERSION. Only a release
+bundle is replaced; a source checkout at JOB_KIT_HOME is refused.
 '@ | Write-Host
 }
 
@@ -324,20 +310,17 @@ function Invoke-FetchKit {
   try {
     $physical = Resolve-KitCachePath $Dest
     $exists = (Test-Path -LiteralPath $Dest) -or (Test-ReparsePoint $Dest)
-    $legacy = $false
     if ($exists) {
+      # Only a prior release bundle can be replaced. Judge it by what every
+      # bundle has shipped (VERSION, ownership files, no .git), not by this
+      # revision's required files, so an older bundle still upgrades.
       $missing = Get-KitOwnedMissing $physical
+      if (-not $missing -and -not (Get-InstalledKitVersion $physical)) { $missing = 'VERSION' }
       if ($missing) { throw "cache path exists and is not a job-kit package (missing $missing): $Dest" }
       $gitEntry = Join-Path $physical '.git'
-      if ((Test-ReparsePoint $gitEntry) -or
-          ((Test-Path -LiteralPath $gitEntry) -and -not (Test-Path -LiteralPath $gitEntry -PathType Container))) {
-        throw "refusing to migrate a cache with a .git file or link: $Dest; use a separate JOB_KIT_HOME"
+      if ((Test-Path -LiteralPath $gitEntry) -or (Test-ReparsePoint $gitEntry)) {
+        throw "cache path exists and is a source checkout, not a job-kit release bundle: $Dest; use a separate JOB_KIT_HOME or run a local checkout"
       }
-      # Ownership files were checked above. Judge the old copy by what every
-      # release bundle has shipped (VERSION, no .git), not by this revision's
-      # required files: a release that adds one must not turn the next upgrade
-      # of an older bundle into a legacy migration.
-      $legacy = (Test-Path -LiteralPath $gitEntry) -or -not (Get-InstalledKitVersion $physical)
     }
 
     $parent = Split-Path $physical -Parent
@@ -404,12 +387,8 @@ function Invoke-FetchKit {
       throw "release replacement failed ($moveError)"
     }
     if ($exists) {
-      if ($legacy) {
-        Write-Host "legacy checkout preserved at: $backup"
-      } else {
-        try { Remove-Item -LiteralPath $backup -Recurse -Force } catch {
-          Write-Warning "release installed, but previous bundle could not be removed: $backup"
-        }
+      try { Remove-Item -LiteralPath $backup -Recurse -Force } catch {
+        Write-Warning "release installed, but previous bundle could not be removed: $backup"
       }
     }
     Write-Host "fetched: $Dest @ $version"
@@ -440,13 +419,6 @@ function Invoke-EnsureKitCache {
   }
   $missing = Get-KitOwnedMissing $Dest
   if ($missing) {
-    $previous = Get-KitPathsMissing $Dest $script:KitPreviousOwnershipFiles
-    if (-not $previous) {
-      Write-Host "refreshing kit cache (skill names changed): $Dest"
-      Invoke-FetchKit $Dest
-      Assert-Checkout $Dest
-      return
-    }
     Write-KitDie "cache path exists and is not a job-kit package (missing $missing): $Dest"
   }
   # Caches fetched by the Git Bash installer before this channel pass the

@@ -49,36 +49,8 @@ def dossier(
     if body is not None:
         text += "## Posting\n\n" + body + "\n\n"
     text += MARKER + "\n\n"
-    text += "\n".join(log or ["- 2026-09-01 · found by scout — job-scout"]) + "\n"
+    text += "\n".join(log or ["- 2026-09-01 · note — operator"]) + "\n"
     return text
-
-
-LEGACY = """---
-company: "L"
-title: "Engineer L"
-url: "https://example.com/jobs/L"
-status: new
-first_seen: 2026-09-01
-last_seen: 2026-09-01
-score: 8
-bucket: direct
-channel: ats
----
-
-# L — Engineer
-
-## Verdict
-
-score **8** · direct · live
-
-## The role
-
-**Snapshot** — Build things.
-
-{marker}
-
-- 2026-09-01 · found by scout — job-scout
-""".format(marker=MARKER)
 
 
 class SliceStore(unittest.TestCase):
@@ -211,18 +183,11 @@ class SliceStore(unittest.TestCase):
         self.assertEqual(result["gaps"][0]["reason"], "missing first_seen")  # type: ignore
 
     def test_posting_stops_at_marker(self) -> None:
-        log = ["- 2026-09-01 · found by scout — job-scout", "- 2026-09-02 · applied via ats — job-apply"]
+        log = ["- 2026-09-01 · note — operator", "- 2026-09-02 · applied via ats — job-apply"]
         self.write("a.md", dossier("A", log=log))
         posting = self.run_slice(select="all")["excerpts"][0]["posting"]  # type: ignore
         self.assertNotIn("applied via", posting)
         self.assertNotIn(MARKER, posting)
-
-    def test_legacy_dossier_is_incomplete_text(self) -> None:
-        self.write("l.md", LEGACY)
-        one = self.run_slice(select="new")["excerpts"][0]  # type: ignore
-        self.assertTrue(one["incomplete"])
-        self.assertIn("**Snapshot** — Build things.", one["posting"])
-        self.assertTrue(one["posting"].startswith("## Verdict"))
 
     def test_stub_is_incomplete(self) -> None:
         self.write("s.md", dossier("S", body=None))
@@ -253,7 +218,6 @@ class SliceStore(unittest.TestCase):
                 "url": "https://example.com/jobs/R",
                 "company": "R",
                 "title": "Engineer R",
-                "scout_score": None,
                 "eligibility": "confirmed",
                 "eligibility_evidence": None,
                 "seniority": None,
@@ -295,7 +259,7 @@ class SliceStore(unittest.TestCase):
             {"root": self.root, "select": "new", "skip": "a.md"},
             {"root": self.root, "select": "new", "out": "rel"},
             {"root": self.root, "select": "new", "batch": 0},
-            {"root": self.root, "select": "new", "legacy": True},
+            {"root": self.root, "select": "new", "extra": True},
         ]
         for payload in bad:
             code, result = slice_payload(payload)

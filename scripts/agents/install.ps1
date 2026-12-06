@@ -51,7 +51,6 @@ function Get-PlanRowsAgentHome {
       $dest = Get-SkillDest $override $name
       $rows.Add((New-PlanRowAgent $dest $name $source)) | Out-Null
     }
-    Add-PlanRowsLegacyAgentSkills $rows $override
     return $rows
   }
 
@@ -70,7 +69,6 @@ function Get-PlanRowsAgentHome {
       $dest = Get-SkillDest $root $name
       $rows.Add((New-PlanRowAgent $dest $name $source)) | Out-Null
     }
-    Add-PlanRowsLegacyAgentSkills $rows $root
   }
   return $rows
 }
@@ -111,11 +109,6 @@ function Install-AgentHome {
     } catch {
       Write-KitDie $_.Exception.Message
     }
-  }
-  try {
-    Remove-LegacyCodexSkillsDir $script:RepoRoot
-  } catch {
-    Write-KitDie $_.Exception.Message
   }
   if ($linked -eq 0) {
     Write-KitDie "no agent targets installed (need parent dirs or CLAUDE_SKILLS)`n  expected one of: ~/.claude  ~/.agents  ~/.grok  ~/.hermes"

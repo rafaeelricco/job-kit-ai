@@ -2,7 +2,7 @@
 
 Canonical facts for **job-scout** (list-only scout; passes login gates to list)
 and **job-apply** (queue → package → clear walls → submit → record),
-read back with **job-match list** (read-only); **job-list** remains an alias. Later lifecycle status from mail is **job-inbox**.
+read back with **job-match list** (read-only). Later lifecycle status from mail is **job-inbox**.
 Skills live in **job-kit**, not in this tree.
 
 ## Layout

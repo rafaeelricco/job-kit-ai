@@ -209,30 +209,20 @@ class BrowserChannelTests(unittest.TestCase):
         def scenario(f):
             self.success(f.run("agents/install"))
             self.success(f.run("browser-use/install"))
-            legacy_source = f.kit / "skill" / "job-profile-root"
-            legacy_source.mkdir()
-            (legacy_source / "SKILL.md").write_text("old profile-root skill\n", encoding="utf-8")
-            legacy_link = f.skills / "job-profile-root"
-            f.link_directory(legacy_link, legacy_source)
             self.assertTrue((f.skills / SOLVER / "SKILL.md").is_file())
             before = f.names()
             preview = f.run("uninstall", "browser-use", "--dry-run")
             self.success(preview)
             self.assertIn(SOLVER, preview.stdout)
-            self.assertIn("job-profile-root", preview.stdout)
             self.assertNotIn("job-match", preview.stdout)
             self.assertEqual(f.names(), before)
             self.success(f.run("uninstall", "browser-use"))
             self.assertEqual(before - f.names(),
-                             {SOLVER, "job-scout", "job-apply", "job-prep", "browser-use", "job-profile-root"})
+                             {SOLVER, "job-scout", "job-apply", "job-prep", "browser-use"})
             self.assertIn("job-company-scout", f.names())
             self.assertIn("job-match", f.names())
             self.assertIn("job-profile", f.names())
 
-            f.link_directory(legacy_link, legacy_source)
-            combined = f.run("uninstall", "agents", "browser-use", "--dry-run")
-            self.success(combined)
-            self.assertEqual(combined.stdout.count("job-profile-root"), 1)
             self.success(f.run("uninstall", "agents", "browser-use"))
             self.assertEqual(f.names(), set())
         self.each_shell(scenario)
@@ -347,22 +337,6 @@ class BrowserChannelTests(unittest.TestCase):
             )
         self.each_shell(scenario)
 
-    def test_claude_worker_agent_legacy_cleanup(self):
-        def scenario(f):
-            (f.root / "home" / ".claude").mkdir()
-            dest = f.root / "home/.claude/agents/job-kit-worker.md"
-            self.success(f.run("agents/install", "--dry-run", override=False))
-            self.success(f.run("agents/install", override=False))
-            self.assertFalse(dest.exists())
-            dest.parent.mkdir()
-            dest.write_text("# job-kit: managed copy\n")
-            self.success(f.run("uninstall", "agents", override=False))
-            self.assertFalse(dest.exists())
-            dest.write_text("mine\n")
-            self.success(f.run("uninstall", "agents", override=False))
-            self.assertEqual(dest.read_text(), "mine\n")
-        self.each_shell(scenario)
-
     def test_agents_stale_link_relinks(self):
         def scenario(f):
             gone = f.root / "moved" / "skill" / "job-profile"
@@ -413,8 +387,6 @@ class BrowserDependencyTests(unittest.TestCase):
             ("SKILL_NAMES", "SkillNames"),
             ("BROWSER_SKILL_NAMES", "BrowserSkillNames"),
             ("BROWSER_SHARED_DEPS", "BrowserSharedDeps"),
-            ("BROWSER_LEGACY_SKILL_NAMES", "BrowserLegacySkillNames"),
-            ("LEGACY_SKILL_NAMES", "LegacySkillNames"),
             ("ALL_SKILL_NAMES", "AllSkillNames"),
         ):
             with self.subTest(list=sh_name):
@@ -429,8 +401,6 @@ class BrowserDependencyTests(unittest.TestCase):
         aside_ps = (REPO / "scripts/aside/lib.ps1").read_text(encoding="utf-8")
         self.assertEqual(_shell_list(aside, "SKILL_NAMES"),
                          _powershell_list(aside_ps, "AsideSkillNames"))
-        self.assertEqual(_shell_list(aside, "LEGACY_SKILL_NAMES"),
-                         _powershell_list(aside_ps, "AsideLegacySkillNames"))
         self.assertNotIn(SOLVER, _powershell_list(aside_ps, "AsideSkillNames"))
         for active in (
             _shell_list(bash, "SKILL_NAMES"),
@@ -440,11 +410,7 @@ class BrowserDependencyTests(unittest.TestCase):
             _powershell_list(powershell, "BrowserSharedDeps"),
             _powershell_list(aside_ps, "AsideSkillNames"),
         ):
-            self.assertIn("job-list", active)
-            self.assertNotIn("job-profile-root", active)
-        self.assertIn("job-profile-root", _shell_list(bash, "LEGACY_SKILL_NAMES"))
-        self.assertIn("job-profile-root", _shell_list(bash, "BROWSER_LEGACY_SKILL_NAMES"))
-        self.assertIn("job-profile-root", _shell_list(aside, "LEGACY_SKILL_NAMES"))
+            self.assertIn("job-match", active)
 
 
 class _VersionHandler(http.server.BaseHTTPRequestHandler):

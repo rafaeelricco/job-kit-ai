@@ -1,9 +1,7 @@
 # Job scout — persist set
 
-Input: `status=live` rows that passed `./references/flows/flow-gate.md`, with Rank `score`.
-
-Every input row proceeds to Match below, including low or unknown Rank `score`.
-Rank `score` is diagnostic only; it never filters a row.
+Input: `status=live` rows that passed `./references/flows/flow-gate.md`.
+Every input row proceeds to Match below.
 
 Keep: match level `perfect_fit`, `strong`, or `medium`
 (`job-match/references/contracts/contract-match.md` "Fit levels")
@@ -34,8 +32,8 @@ A final level `low` goes to Gaps as `match below bar` and is dropped. A final
 level `insufficient_info` goes to Gaps as `match insufficient info` and is
 dropped. Review corrects inputs only; the level is what the scorer computes.
 
-Carry the scorer's `level` on each kept row for the chat list only; it is run-local and never written to a dossier (`job-store/references/schemas/schema-dossier.md` "Gate keys"). Scout `score` stays the 0–10 skill share, run-local only. Do not print the job-match report.
+Carry the scorer's `level` on each kept row for the chat list only; it is run-local and never written to a dossier (`job-store/references/schemas/schema-dossier.md` "Gate keys"). Do not print the job-match report.
 
-Output: persist-set rows (url + score + `level` + `posting` + extract fields unchanged). Unreadable
+Output: persist-set rows (url + `level` + `posting` + extract fields unchanged). Unreadable
 job-match reference or scorer, or no Python 3 launcher → name it and end; write
 nothing this run.

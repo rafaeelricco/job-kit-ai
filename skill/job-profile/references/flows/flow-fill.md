@@ -71,9 +71,7 @@ When Edit `continue fill`:
 | Identity (name, email, LI, GH)                                                                                                                                                | Tokens from **Approve** (SoT draft + operator fixes). Questionnaire confirmation required; do not clobber on fill | Ask explicitly; required fields cannot be skipped                                  |
 
 Hard: never default sponsorship/visa/EOR to `No` or `Yes` because it is convenient.
-EOR bucket needs `employment_routes.employer_of_record: Yes` only when SoT or user says so.
-Legacy hiring-region migration follows the single residence gate in
-`flow-mutate.md`; never turn a region into a country or an authorization fact.
+`employment_routes.employer_of_record: Yes` only when SoT or user says so.
 
 ## Apply questionnaire
 

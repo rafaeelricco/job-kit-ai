@@ -7,7 +7,6 @@ $script:CoreSkillNames = @(
 $script:SkillNames = @(
   'job-company-scout',
   'job-profile',
-  'job-list',
   'job-match',
   'job-stories',
   'job-inbox',
@@ -19,14 +18,11 @@ $script:BrowserSkillNames = @('job-scout', 'job-apply', 'job-prep')
 $script:BrowserSharedDeps = @(
   'job-company-scout',
   'job-match',
-  'job-list',
   'job-profile',
   'job-resume-refine',
   'job-humanize',
   'captcha-solver'
 ) + $script:CoreSkillNames
-$script:BrowserLegacySkillNames = @('job-resume', 'job-profile-root')
-$script:LegacySkillNames = @('profile-init', 'job-profile-config', 'job-tracker', 'job-resume', 'job-profile-init', 'job-profile-me', 'job-pitch', 'job-captcha-solver', 'job-profile-root')
 $script:AllSkillNames = $script:SkillNames + $script:BrowserSkillNames + $script:BrowserSharedDeps
 $script:AgentTargets = @('claude', 'codex', 'grok', 'hermes')
 $script:AgentsOnlyNames = @('job-stories', 'job-inbox')
@@ -402,28 +398,6 @@ function Unlink-Skill {
   Write-Host "removed: $Dest"
 }
 
-# Unlink-LegacySkills DEST_ROOT REPO
-function Unlink-LegacySkills {
-  param(
-    [Parameter(Mandatory = $true)][string]$DestRoot,
-    [Parameter(Mandatory = $true)][string]$Repo
-  )
-  foreach ($name in $script:LegacySkillNames) {
-    $dest = Get-SkillDest $DestRoot $name
-    if (-not (Test-Path -LiteralPath $dest) -and -not (Test-ReparsePoint $dest)) {
-      continue
-    }
-    if (Test-KitSkillLink $dest $Repo $name) {
-      try {
-        Remove-KitLinkOrItem $dest
-      } catch {
-        throw "failed to remove legacy link: $dest : $($_.Exception.Message)"
-      }
-      Write-Host "removed legacy: $dest"
-    }
-  }
-}
-
 # Install-SkillsInto DEST_ROOT REPO [NAMES]
 function Install-SkillsInto {
   param(
@@ -438,7 +412,6 @@ function Install-SkillsInto {
     $dest = Get-SkillDest $DestRoot $name
     Link-Skill $source $dest
   }
-  Unlink-LegacySkills $DestRoot $Repo
 }
 
 # Uninstall-SkillsFrom DEST_ROOT REPO [NAMES]
@@ -449,30 +422,9 @@ function Uninstall-SkillsFrom {
     [string[]]$Names = $null
   )
   if ($null -eq $Names) { $Names = $script:SkillNames }
-  Unlink-LegacySkills $DestRoot $Repo
   foreach ($name in $Names) {
     $dest = Get-SkillDest $DestRoot $name
     Unlink-Skill $dest $Repo $name
-  }
-}
-
-# Remove-LegacyCodexSkillsDir REPO
-function Remove-LegacyCodexSkillsDir {
-  param([Parameter(Mandatory = $true)][string]$Repo)
-  $legacyRoot = Join-Path $script:KitHome '.codex\skills'
-  if (-not (Test-Path -LiteralPath $legacyRoot) -and -not (Test-ReparsePoint $legacyRoot)) {
-    return
-  }
-  foreach ($name in ($script:AllSkillNames + $script:LegacySkillNames)) {
-    $dest = Get-SkillDest $legacyRoot $name
-    if (Test-KitSkillLink $dest $Repo $name) {
-      try {
-        Remove-KitLinkOrItem $dest
-      } catch {
-        throw "failed to remove legacy Codex path: $dest : $($_.Exception.Message)"
-      }
-      Write-Host "removed legacy Codex path: $dest"
-    }
   }
 }
 
@@ -489,41 +441,4 @@ function Test-AgentsHomeOwned {
     }
   }
   return $false
-}
-
-# Legacy: the kit no longer installs this agent; uninstall still removes a marked copy.
-$script:WorkerAgentMarker = '# job-kit: managed copy'
-
-# Get-WorkerAgentDest
-# The Claude Code agent file path.
-function Get-WorkerAgentDest {
-  return (Join-Path (Join-Path (Join-Path (Get-KitUserHome) '.claude') 'agents') 'job-kit-worker.md')
-}
-
-# Test-WorkerAgentMarked PATH
-# True when PATH is a regular file carrying the kit marker line.
-function Test-WorkerAgentMarked {
-  param([Parameter(Mandatory = $true)][string]$Path)
-  if (-not (Test-Path -LiteralPath $Path -PathType Leaf) -or (Test-ReparsePoint $Path)) { return $false }
-  return [bool](Select-String -LiteralPath $Path -SimpleMatch -Pattern $script:WorkerAgentMarker -Quiet)
-}
-
-# Remove-WorkerAgent
-# Removes the copy only when it carries the kit marker.
-function Remove-WorkerAgent {
-  $dest = Get-WorkerAgentDest
-  if (-not (Test-Path -LiteralPath $dest) -and -not (Test-ReparsePoint $dest)) {
-    Write-Host "skipped (missing): $dest"
-    return
-  }
-  if (-not (Test-WorkerAgentMarked $dest)) {
-    Write-Host "skipped (not kit copy): $dest"
-    return
-  }
-  try {
-    Remove-Item -LiteralPath $dest -Force
-  } catch {
-    throw "failed to remove: $dest : $($_.Exception.Message)"
-  }
-  Write-Host "removed: $dest"
 }
