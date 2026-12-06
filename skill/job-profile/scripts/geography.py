@@ -54,6 +54,8 @@ REGION_ALIASES = {
     "eu": "european union",
 }
 WORLDWIDE_LABELS = {"worldwide", "anywhere", "global"}
+# Two-letter labels that are never a state or region abbreviation.
+UNAMBIGUOUS_CODES = {"us"}
 # Countries M49 files under one continent that also lie in Europe or Asia.
 TRANSCONTINENTAL = {"AM", "AZ", "CY", "GE", "KZ", "RU", "TR"}
 TRANSCONTINENTAL_LABELS = {"europe", "asia"}
@@ -78,7 +80,8 @@ def _load_countries() -> tuple[dict[str, dict[str, Any]], dict[str, str], dict[s
 def _normalize(value: str) -> str:
     decomposed = unicodedata.normalize("NFKD", value.replace("\u2019", "'"))
     folded = "".join(char for char in decomposed if not unicodedata.combining(char))
-    return " ".join(folded.casefold().split())
+    words = folded.casefold().split()
+    return " ".join(words[1:] if len(words) > 1 and words[0] == "the" else words)
 
 
 def _country_code(value: str, lookup: dict[str, str]) -> str | None:
@@ -101,7 +104,11 @@ def _place_match(
 
     country_code = _country_code(place, country_lookup)
     if country_code is not None:
-        if normalized == country_code.casefold() and country_code != residence_code:
+        if (
+            normalized == country_code.casefold()
+            and country_code != residence_code
+            and normalized not in UNAMBIGUOUS_CODES
+        ):
             return None
         return country_code == residence_code
 

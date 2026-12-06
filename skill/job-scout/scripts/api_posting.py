@@ -6,7 +6,11 @@ ordered text that keeps headings, list items, links and section order.
 
 stdin:  {"ats": "ashby" | "greenhouse" | "lever", "job": <raw api_evidence.job>}
 stdout: {"posting": str | null, "jd_date": "YYYY-MM-DD" | "—",
-         "work_model": "Remote" | "Hybrid" | "Onsite" | "—"}
+         "work_model": "Remote" | "Hybrid" | "Onsite" | "—",
+         "places": [{"label": str, "country": str}, ...]}
+        `places`: every location the API prints for the job, in API order.
+        `country` is that same location's structured address country when the
+        address names a locality or region (a point place), else "".
         `posting` null: the description fields are absent or empty, so the
         caller opens the posting page.
 or {"api_posting_error": "..."} with exit 1.
@@ -124,11 +128,35 @@ def work_model(ats: str, job: dict) -> str:
     return UNKNOWN
 
 
+def _ashby_place(entry: dict) -> dict:
+    address = entry.get("address") if isinstance(entry.get("address"), dict) else {}
+    postal = address.get("postalAddress") if isinstance(address.get("postalAddress"), dict) else {}
+    # A country with no locality or region is as likely the employer's as the place's.
+    point = _text(postal.get("addressLocality")) or _text(postal.get("addressRegion"))
+    return {"label": _text(entry.get("location")), "country": _text(postal.get("addressCountry")) if point else ""}
+
+
+def places(ats: str, job: dict) -> List[dict]:
+    if ats == "ashby":
+        entries = [job] + [e for e in job.get("secondaryLocations") or [] if isinstance(e, dict)]
+        found = [_ashby_place(entry) for entry in entries]
+    elif ats == "greenhouse":
+        location = job.get("location") if isinstance(job.get("location"), dict) else {}
+        found = [{"label": _text(location.get("name")), "country": ""}]
+    else:
+        categories = job.get("categories") if isinstance(job.get("categories"), dict) else {}
+        every = categories.get("allLocations")
+        names = every if isinstance(every, list) and every else [categories.get("location")]
+        found = [{"label": _text(name), "country": ""} for name in names]
+    return [place for place in found if place["label"]]
+
+
 def run(payload: object) -> dict:
     if not isinstance(payload, dict) or payload.get("ats") not in ATS or not isinstance(payload.get("job"), dict):
         raise ValueError("stdin must be {\"ats\": ashby|greenhouse|lever, \"job\": {...}}")
     ats, job = payload["ats"], payload["job"]
-    return {"posting": posting(ats, job), "jd_date": jd_date(ats, job), "work_model": work_model(ats, job)}
+    return {"posting": posting(ats, job), "jd_date": jd_date(ats, job), "work_model": work_model(ats, job),
+            "places": places(ats, job)}
 
 
 def main() -> int:

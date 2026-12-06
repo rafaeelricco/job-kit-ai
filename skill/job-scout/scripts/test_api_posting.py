@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from api_posting import jd_date, posting, to_text, work_model
+from api_posting import jd_date, places, posting, to_text, work_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -84,12 +84,42 @@ class Cli(unittest.TestCase):
 
     def test_cli_round_trip(self):
         code, out = self.call({"ats": "lever", "job": {"descriptionPlain": "Body", "createdAt": 1792454400000}})
-        self.assertEqual((code, out), (0, {"posting": "Body", "jd_date": "2026-10-20", "work_model": "—"}))
+        self.assertEqual((code, out), (0, {"posting": "Body", "jd_date": "2026-10-20", "work_model": "—", "places": []}))
 
     def test_cli_rejects_unknown_ats(self):
         code, out = self.call({"ats": "workday", "job": {}})
         self.assertEqual(code, 1)
         self.assertIn("api_posting_error", out)
+
+
+
+class Places(unittest.TestCase):
+    def test_ashby_primary_and_secondary_in_api_order(self):
+        job = {"location": "Lisbon",
+               "address": {"postalAddress": {"addressCountry": "Portugal", "addressLocality": "Lisbon"}},
+               "secondaryLocations": [{"location": "Remote - Spain", "address": {"postalAddress": {}}},
+                                      {"location": "Austin", "address": {"postalAddress": {
+                                          "addressCountry": "United States", "addressRegion": "Texas"}}},
+                                      {"location": "", "address": None}, "junk"]}
+        self.assertEqual(places("ashby", job), [{"label": "Lisbon", "country": "Portugal"},
+                                                {"label": "Remote - Spain", "country": ""},
+                                                {"label": "Austin", "country": "United States"}])
+
+    def test_ashby_country_without_a_locality_or_region_is_not_the_places(self):
+        job = {"location": "EMEA", "address": {"postalAddress": {"addressCountry": "United Kingdom"}}}
+        self.assertEqual(places("ashby", job), [{"label": "EMEA", "country": ""}])
+
+    def test_greenhouse_prints_one_label(self):
+        self.assertEqual(places("greenhouse", {"location": {"name": "Remote, Canada"}}),
+                         [{"label": "Remote, Canada", "country": ""}])
+        self.assertEqual(places("greenhouse", {}), [])
+
+    def test_lever_prints_every_location(self):
+        job = {"categories": {"location": "United States", "allLocations": ["United States", "Brazil"]}}
+        self.assertEqual(places("lever", job), [{"label": "United States", "country": ""},
+                                                {"label": "Brazil", "country": ""}])
+        self.assertEqual(places("lever", {"categories": {"location": "Berlin"}}), [{"label": "Berlin", "country": ""}])
+        self.assertEqual(places("lever", {}), [])
 
 
 if __name__ == "__main__":
