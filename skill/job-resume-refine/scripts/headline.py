@@ -90,13 +90,17 @@ def main(argv):
         return _fail("usage: headline.py decide < input.json | headline.py stem NAME TITLE")
     try:
         data = json.load(sys.stdin)
-        headline, reason, slug = decide(
-            str(data["posting_title"]),
-            [str(s) for s in data.get("positions", [])],
-            [str(p) for p in data.get("experience_positions", [])],
-            bool(data.get("has_marker", False)),
-        )
-    except (ValueError, KeyError, TypeError) as error:
+        title = data["posting_title"]
+        positions = data.get("positions", [])
+        experience = data.get("experience_positions", [])
+        has_marker = data.get("has_marker", False)
+        if not isinstance(title, str) or not isinstance(has_marker, bool):
+            raise TypeError("posting_title must be a string and has_marker a boolean")
+        if not all(isinstance(v, list) and all(isinstance(x, str) for x in v)
+                   for v in (positions, experience)):
+            raise TypeError("positions and experience_positions must be lists of strings")
+        headline, reason, slug = decide(title, positions, experience, has_marker)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         return _fail("invalid input: {}".format(error))
     print(json.dumps({"headline": headline, "reason": reason, "slug": slug}, ensure_ascii=False))
     return 0

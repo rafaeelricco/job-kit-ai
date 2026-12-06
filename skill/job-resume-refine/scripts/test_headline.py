@@ -89,6 +89,14 @@ class HeadlineTests(unittest.TestCase):
         with mock.patch("sys.stdin", io.StringIO("{}")), redirect_stdout(out):
             self.assertEqual(main(["headline.py", "decide"]), 2)
         self.assertIn("error", json.loads(out.getvalue()))
+        for bad in ({"positions": "frontend-engineer"}, {"has_marker": "false"},
+                    {"experience_positions": [1]}, {"posting_title": 7}):
+            data = dict({"posting_title": "Frontend Engineer", "positions": POSITIONS,
+                         "experience_positions": [], "has_marker": True}, **bad)
+            out = io.StringIO()
+            with mock.patch("sys.stdin", io.StringIO(json.dumps(data))), redirect_stdout(out):
+                self.assertEqual(main(["headline.py", "decide"]), 2, bad)
+            self.assertIn("error", json.loads(out.getvalue()))
 
 
 if __name__ == "__main__":
