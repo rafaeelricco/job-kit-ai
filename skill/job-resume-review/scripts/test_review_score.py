@@ -85,7 +85,7 @@ class ScanTests(unittest.TestCase):
         self.assertEqual((result["score"], result["capped"]), (CAP, True))
 
     def test_major_scan_issue_does_not_cap(self):
-        scan = {"issues": [{"code": "table", "severity": "major", "page": 1, "detail": "x"}]}
+        scan = {"issues": [{"code": "text_box", "severity": "major", "page": None, "detail": "x"}]}
         self.assertFalse(score({"criteria": {n: 4 for n in RATED}, "scan": scan})["capped"])
 
 
