@@ -51,6 +51,16 @@ class Drops(unittest.TestCase):
         rows = [{"company": "Acme, Inc."}, {"company": "Acme Labs"}]
         self.assertEqual(drops(rows, exclude_companies=["acme-inc"]), ["excluded", None])
 
+    def test_now_takes_any_iso_8601_form(self):
+        # 2026-10-22 in UTC either way; the window bound is 2026-10-15.
+        for now in ("2026-10-22T12:00:00+00:00", "2026-10-22T12:00:00.123Z", "2026-10-23T01:00:00+09:00"):
+            self.assertEqual(drops([{"jd_date": "2026-10-14"}, {"jd_date": "2026-10-15"}], now=now),
+                             ["date", None], now)
+
+    def test_now_that_is_not_a_timestamp_is_an_error(self):
+        with self.assertRaises(ValueError):
+            drops([], now="yesterday")
+
     def test_first_match_order(self):
         row = {"company": "Acme", "seniority": "Junior", "jd_date": "2020-01-01"}
         self.assertEqual(drops([row], seniority=["senior"], exclude_companies=["acme"]), ["excluded"])

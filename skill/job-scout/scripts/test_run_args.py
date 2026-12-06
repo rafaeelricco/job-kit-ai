@@ -56,6 +56,9 @@ class Bind(unittest.TestCase):
     def test_adhoc_unique_by_entry(self):
         self.assertEqual(ids(bind(["x.test", "https://x.test"], DECK, {})), ["x.test"])
 
+    def test_repeated_entry_takes_no_collision_suffix(self):
+        self.assertEqual(ids(bind(["x.test", "https://x.test", "https://x.test/b"], DECK, {})), ["x.test", "x.test-2"])
+
     def test_refresh_alone_or_with_typesafe(self):
         self.assertEqual(bind(["refresh"], DECK, {})["mode"], "refresh")
         self.assertTrue(bind(["refresh", "--typesafe"], DECK, KEY)["typesafe"])
@@ -79,6 +82,13 @@ class Cli(unittest.TestCase):
                               capture_output=True, text=True)
         self.assertEqual(proc.returncode, 2)
         self.assertIn("stop", json.loads(proc.stdout))
+
+    def test_tokens_must_be_an_array(self):
+        proc = subprocess.run([sys.executable, os.path.join(HERE, "run_args.py")],
+                              input=json.dumps({"tokens": "all", "deck": [{"id": "a"}, {"id": "l"}]}),
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("run_args_error", json.loads(proc.stdout))
 
 
 if __name__ == "__main__":

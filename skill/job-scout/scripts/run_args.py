@@ -28,8 +28,12 @@ def is_url(token: str) -> bool:
     return bool(re.match(r"(?i)^https?://\S+$", token)) or bool(DOMAIN.match(token))
 
 
+def entry_of(token: str) -> str:
+    return token if re.match(r"(?i)^https?://", token) else "https://" + token
+
+
 def adhoc(token: str, taken: set) -> dict:
-    entry = token if re.match(r"(?i)^https?://", token) else "https://" + token
+    entry = entry_of(token)
     host = (urlsplit(entry).hostname or "").lower()
     if not host:
         raise Stop("not a URL: {0}".format(token))
@@ -82,10 +86,9 @@ def bind(tokens: List[str], deck: List[dict], env: dict) -> dict:
     packs = [{"id": i, "adhoc": False} for i in dict.fromkeys(chosen)]
     taken, entries = set(known), set()
     for url in urls:
-        pack = adhoc(url, taken)
-        if pack["entry"] not in entries:
-            entries.add(pack["entry"])
-            packs.append(pack)
+        if entry_of(url) not in entries:  # a repeated entry takes no id, so the next host collision is -2
+            entries.add(entry_of(url))
+            packs.append(adhoc(url, taken))
     return {"mode": "packs", "packs": packs, "typesafe": typesafe}
 
 
@@ -93,6 +96,8 @@ def main() -> int:
     try:
         payload = json.loads(sys.stdin.read())
         tokens, deck = payload["tokens"], payload["deck"]
+        if not isinstance(tokens, list) or not isinstance(deck, list):
+            raise ValueError("tokens and deck must be arrays")
         if not all(isinstance(t, str) for t in tokens) or not all(isinstance(p, dict) and "id" in p for p in deck):
             raise ValueError("tokens must be strings and every deck pack needs an id")
     except (ValueError, KeyError, TypeError) as error:

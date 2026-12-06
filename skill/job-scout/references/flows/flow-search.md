@@ -6,8 +6,9 @@ A pack without `formulations` runs `["[role]"]`. Interpolate `[role]` from
 positions (file order) as search phrases (slug hyphens → spaces: `fullstack-engineer` → `fullstack engineer`), `[industry]` from the card. Drop an empty leftover
 token. Build every formulation × position before opening a surface.
 
-Constraints `date_posted` is one window; `./scripts/gate_rules.py` `window()`
-gives its days (none → no bound). Every date control and date keep below reads it.
+Constraints `date_posted` is one window: `24_hours` 1 day, `week` 7, `month` 31,
+`all_time` or empty no bound. `./scripts/gate_rules.py` `window()` owns that mapping
+(read it for any other stored form). Every date control and date keep below reads it.
 
 `worldwide` → each formulation once, location unfiltered: location control unset. A `search_in` list → cycle its entries. A pack with `location: keep-only` runs under a `search_in` list as under `worldwide`: each formulation once, location control unset, `search_in` applied at keep and gate only. Never infer keep-only from the surface; only the pack declares it. Any other present `location` value records `defect: query_not_submitted` and scans nothing, as an incomplete route does.
 
