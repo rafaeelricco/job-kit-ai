@@ -10,7 +10,8 @@ dossier ends at the ownership marker; scout writes no creation line.
 No dossier for kit drop or uncertain. Existing dead dossier → closure log only.
 Each dossier's body is the row's `posting` under `## Posting`, formatted and
 neutralized per schema-dossier "Posting body"; frontmatter carries the gate keys
-per "Gate keys" and `source` = the row's pack `id`. A rewrite of a dossier
+per "Gate keys" and `source` = the row's pack `id` (a `refresh` row keeps its
+stored `source`). A rewrite of a dossier
 flagged `incomplete: true` replaces the whole scout-owned body and drops the flag.
 
 Under `refresh` every row already owns a dossier: a row that leaves the persist

@@ -689,8 +689,6 @@ def _row_instance(pack, row):
     return None
 
 
-
-
 def _update_rekey_references(document, old_key, new_key, name):
     if old_key == new_key:
         return
