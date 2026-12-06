@@ -130,7 +130,7 @@ def _city_country(segments: List[str], match: Match) -> bool:
 def labels(printed: str, match: Match) -> List[str]:
     """One printed location → the place labels it names.
 
-    `Remote - Spain` → [Spain]; `Anywhere in France, Belgium` → [France, Belgium];
+    `Remote - Spain` / `Remote in Spain` → [Spain]; `Anywhere in France, Belgium` → [France, Belgium];
     `Europe or US` → [Europe, US]; `Toronto, Canada` → [Canada]; `London or Remote` → [London, Remote].
     A part that is only `Remote` stays a label, so it stays unresolved. A comma group is the
     country of a `City, Country` form only when nothing before the last part resolves;
@@ -140,7 +140,7 @@ def labels(printed: str, match: Match) -> List[str]:
     for part in ALTERNATIVES.split(re.sub(r"[()]", " , ", printed)):
         if not part.strip(EDGES):
             continue
-        text = re.sub(r"(?i)^anywhere in\s+", "", REMOTE.sub("", part).strip(EDGES))
+        text = re.sub(r"(?i)^(anywhere\s+)?in\s+", "", REMOTE.sub("", part).strip(EDGES))
         segments = [segment.strip(EDGES) for segment in text.split(",") if segment.strip(EDGES)]
         if not segments:
             out.append("Remote")

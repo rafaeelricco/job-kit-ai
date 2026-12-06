@@ -105,7 +105,7 @@ class Eligibility(unittest.TestCase):
     def test_printed_forms_split_into_labels(self):
         rows = [remote("Anywhere in France, Belgium, Spain"), remote("Europe or US"), remote("Remote: Canada"),
                 remote("Toronto, Canada"), remote("Texas, United States"), remote("Chile - Remote"),
-                remote("Remote (US/Canada)"), remote("Remote — Portugal"), remote("Germany and Spain")]
+                remote("Remote (US/Canada)"), remote("Remote — Portugal"), remote("Germany and Spain"), remote("Remote in Canada")]
         self.assertEqual(verdicts(rows), [("incompatible", "location")] * len(rows))
 
     def test_a_country_name_with_and_stays_whole(self):
