@@ -1,10 +1,8 @@
 # Mutate
 
-Write-set: `data/job_search.yaml` (search keys, plus the fact keys the
-legacy `candidate.yaml` move writes), `data/answers.yaml` (`qa[]`, `pending[]`),
+Write-set: `data/job_search.yaml` (search keys), `data/answers.yaml` (`qa[]`, `pending[]`),
 `data/profile_card.yaml`, `data/search_packs.yaml`, `data/cvs.yaml`, and their
-`*.yaml.tmp` staging siblings during atomic rename; `data/candidate.yaml` is
-deleted by that move only.
+`*.yaml.tmp` staging siblings during atomic rename.
 
 One mutation per confirm cycle. Several related edits in one user message are one
 batch — still one diff, one yes.
@@ -40,8 +38,7 @@ Load `./references/schemas/schema-profile-card.md` when the verb is `card refres
    operator re-runs the verb against the fresh content. `job-apply`'s
    `flow-learn.md` appends `answers.yaml` `pending[]` unattended, so a step-2
    read goes stale while step 4 waits. All unchanged → rename each over its
-   original. Rename, and the legacy `candidate.yaml` delete after it, are the
-   only steps that mutate a live file.
+   original. Rename is the only step that mutates a live file.
 9. A rename that fails after an earlier one succeeded → restore those originals
    from the step-5 contents, remove any file this cycle created, and report the
    cycle rolled back. Never print
@@ -65,83 +62,16 @@ Print `Profile root: /abs/path` before the first diff of the session.
 | `work_model.*` / `job_types.*` | bool, only when explicit                                         |
 | `date_posted`                  | one of `24_hours`, `week`, `month`, `all_time`                   |
 
-Nothing else in this file is written, except by the legacy moves below. When
+Nothing else in this file is written. When
 scout preflight (or the operator) names a key still present in `job_search.yaml`
 that is in neither the writable table above nor the Refuse table's fact keys,
 delete that key only — show the deletion in the same confirm cycle as any other
-write. Never invent a replacement value for a deleted key. Deprecated region
-fields are the exception: defer them to **Residence-dependent geography
-migration** below, so they cannot be deleted before residence is resolved.
-
-## Residence-dependent geography migration
-
-This is the single rule for removing deprecated hiring-region data. When
-`location.also_eligible_from` or top-level `direct_regions` is present in
-`data/job_search.yaml`, first read `data/basics.yaml` `country` and resolve it
-by running `./scripts/geography.py` from the loaded job-profile skill root,
-using the launcher described by `contract-geography.md`. If the country is
-missing or unresolved, do not stage or delete either region field; tell the
-operator to run `/job-profile continue fill basics.country`, then repeat the
-migration. A confirmed, resolved residence country makes the old region data
-redundant:
-show its deletion through the existing unified-diff and explicit-yes protocol.
-Never copy a region into another field, including a country or an
-authorization fact. Citizenship
-is optional and is not a migration prerequisite. This migration never writes
-`data/basics.yaml`; missing residence or citizenship facts go through continue
-fill.
-
-Legacy location keys are moved, not deleted, in one confirm cycle:
-
-| Legacy                                | Becomes                                                   |
-| ------------------------------------- | --------------------------------------------------------- |
-| `location_scope: worldwide`           | `location.search_in: worldwide` (old `locations` dropped) |
-| `locations` (scope `listed` or empty) | `location.search_in` list, minus `Anywhere`               |
-| `exclude_locations`                   | `location.exclude_hire_from`                              |
-
-Legacy `data/candidate.yaml` present → move its valued keys in one confirm cycle,
-with the location moves above when those keys are present too:
-
-| `candidate.yaml`                                  | Becomes                                                                                                                                  |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `employment_routes`, `salary_expectations`        | same keys in `job_search.yaml`, verbatim                                                                                                 |
-| `availability.notice_period`                      | `job_search.yaml` `availability.notice_period`                                                                                           |
-| `work_preferences_from_resume.open_to_relocation` | `job_search.yaml` `availability.open_to_relocation`                                                                                      |
-| `work_preferences_from_resume.willing_to_*`       | `job_search.yaml` `availability`: assessments → `technical_assessment`, drug tests → `drug_test`, background checks → `background_check` |
-| `screening_defaults` `on_call`, `hours_overlap`   | `job_search.yaml` `availability`, same keys                                                                                              |
-| `screening_defaults.qa[]`                         | `answers.yaml` `qa[]`, appended verbatim                                                                                                 |
-
-A moved row with an empty `answer` goes to `pending[]` without it. Legacy
-`screening_defaults` `timezone` and `consent_to_data_processing`, and a legacy
-`job_search.yaml` `screening_defaults` or `work_authorization` block, are shown
-removed: the time zone and permits are re-entered with
-`/job-profile continue fill basics`, and consent is
-`job-apply/references/contracts/contract-screening.md` rule 5.
-
-`work_preferences_from_resume` `remote_work`, `in_person_work`, and
-`in_person_work_note` are not moved: job-apply answers remote and in-person from
-`work_model`, so the diff shows them removed beside the current `work_model`
-flags. A key `job_search.yaml` already values keeps that value, and the diff
-shows the `candidate.yaml` value dropped. Any other valued key is shown removed,
-never moved. Moved `qa[]` rows keep their `confirmed_at`; a row whose `question`
-(lowercase, non-alphanumeric runs → one space, trim) and `scope` already sit in
-`qa[]` or `pending[]` is skipped. `answers.yaml` absent → create it from
-`./templates/data/answers.yaml` in the same cycle. Steps 5 and 8 hold and re-read
-`data/candidate.yaml` with the other targets. After every rename succeeds, delete
-`data/candidate.yaml` and print `deleted <abs path>`; a failed delete names the
-path and leaves the moved keys in place.
+write. Never invent a replacement value for a deleted key.
 
 After a yes that writes `positions`: if `data/profile_card.yaml` exists, also
 clear `primary_role` in that file in the **same** confirm cycle (show it empty
 in the diff). Do not rewrite other card fields; do not invent a full refresh —
 that is `card refresh`.
-
-Legacy `positions` (an entry with spaces, capitals, or a level word): offer a
-migration in one confirm cycle. Lowercase each entry, drop level words
-(`job-store/scripts/roles.py` `LEVEL_WORDS`), join the remaining words with `-`,
-and keep the first of entries whose hyphen-free forms are equal. If the dropped
-level words agree, propose them as `seniority`; otherwise propose `[]`. Show the
-full diff and write nothing until the user says yes.
 
 ## `search_packs.yaml` — writable
 
@@ -205,13 +135,6 @@ prints the diff for one yes.
 ## `card refresh`
 
 Derive every field in `./references/schemas/schema-profile-card.md` from files on disk only.
-A legacy `salary_expectations.salary_range_usd` (`"min-max"`, yearly USD) moves
-in the same confirm cycle: `min` becomes `{currency: USD, monthly: <min ÷ 12>, annual: <min>}`
-and `target` `{currency: USD, monthly: <max ÷ 12>, annual: <max>}` (monthly rounded to
-whole units), each only when still empty, then `salary_range_usd` is deleted. A
-`min` or `target` still in the `{amount, currency, period}` shape converts the same
-way: `annual` = amount × 12 for a month, amount for a year, and `monthly` = `annual` ÷ 12.
-A legacy `market_currencies` is deleted.
 The operator may edit the proposed `min` and `target` before yes.
 Print the full proposed `data/profile_card.yaml` as the cycle diff, then the
 Protocol write path. Empty fields stay `""` / `[]`.

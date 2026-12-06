@@ -17,7 +17,7 @@ Use `./references/schemas/schema-state.md` for the output schema.
    every requirements and qualifications list, and the stack named anywhere in
    the body. Omit compensation terms from skill, language, and domain fields.
    Facts `—` or unprinted → `null` / `[]`. `incomplete: true` means the text is
-   a legacy summary or a stub, not the posting: extract only what it prints.
+   a job-apply stub, not the posting: extract only what it prints.
    A token absent from the excerpt stays absent.
    `languages_required` / `languages_preferred` items are `{name, level}` (`level` null when unprinted).
 

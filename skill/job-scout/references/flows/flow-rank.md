@@ -1,7 +1,5 @@
 # Job scout — rank
 
-`score` 0–10 is the share of a row's `required_skills` that `data/skills.yaml` `skills[].items` hold directly. Run the installed `job-match/scripts/stack.py` (launcher per `job-match/references/flows/flow-match.md` **score**) once with `{"skills": <every skills[].items entry>, "jobs": [{"url", "required_skills"}, …]}` on stdin, each row's `required_skills` as extracted, and take each row's `score`; never compute it by hand. Either list empty → unscored (`—`), returned as `null`; keep that diagnostic value and continue to Job Match. Exit 1, an unreadable script, or no Python 3 launcher → name the `stack_error` or the dependency and end; write nothing this run. Never invent requirements from the profile to score it. `score` is run-local: it is never written to a dossier.
-
 Persist set = `./references/flows/flow-match-gate.md`. Chat lists that set by level (`perfect_fit`, `strong`, `medium`, per `job-match/references/contracts/contract-match.md` "Fit levels"), then `eligibility` `confirmed` before `unknown`; retain stable input order for ties. No other sort.
 
 `# Job Scout · {YYYY-MM-DD} · {n} live · {n} contacts · {n} defects`

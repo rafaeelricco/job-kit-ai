@@ -77,13 +77,6 @@ def range_frontmatter(text: str) -> str:
     return text.replace(block, "", 1)
 
 
-def legacy_verdict(text: str) -> str:
-    """A pre-#206 body with a scout `## Verdict` section above the marker."""
-    verdict = "## Verdict\n\nStrong direct-hire match on required skills.\n\n"
-    assert MARKER in text
-    return text.replace(MARKER, verdict + MARKER, 1)
-
-
 def complete(text: str) -> str:
     """Drop the incomplete flag, as scout does once it fills `## Posting`."""
     return swap("incomplete: true\n", "")(text)
@@ -113,8 +106,6 @@ def no_opening_fence(text: str) -> str:
 CASES: Tuple[Tuple[Callable[[str], str], List[str]], ...] = (
     (range_frontmatter, ["missing first_seen", "missing last_seen"]),
     (identity, []),
-    (legacy_verdict, []),
-    (lambda text: legacy_verdict(complete(text)), ["legacy section ## Verdict", "posting: no ## Posting section"]),
     (complete, ["posting: no ## Posting section"]),
     (swap("status: applied", "status: open"), ["status: not in new|applied|rejected|interview|offer|dropped"]),
     (swap("channel: ats", "channel: —"), ["channel: not in ats|direct_email|dm_request|founder"]),
@@ -156,8 +147,6 @@ FULL_CASES: Tuple[Tuple[Callable[[str], str], List[str]], ...] = (
     (swap("we hire through our German entity.\n\n<!--", "we hire through our German entity.\nQuestions? Click to see more\n\n<!--"), []),
     (lambda text: text.replace(POSTING, "## Posting\n\nAcme | Backend Engineer | REMOTE | Go. Email jobs@acme.example\n\n"), []),
     (lambda text: text.replace(POSTING, "## Posting\n\n"), ["posting: empty"]),
-    (lambda text: text.replace(POSTING, "## The role\n\n**Snapshot** — x\n\n" + POSTING),
-     ["legacy section ## The role"]),
 )
 
 

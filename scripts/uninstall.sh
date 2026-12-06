@@ -11,11 +11,8 @@ JOB_KIT_HOME="${JOB_KIT_HOME:-${XDG_DATA_HOME:-${HOME}/.local/share}/job-kit}"
 ASIDE_ACCOUNT_ID="${ASIDE_ACCOUNT:-0}"
 
 # Ownership probe for cache purge (must match remote.sh KIT_OWNERSHIP_FILES intent).
-# `scripts/uninstall.sh` is deliberately absent: this uninstaller ships it, so
-# every cache installed before it exists lacks the file. Demanding it would make
-# the new uninstaller refuse to purge exactly the installs it must clean up —
-# remote.sh calls that same set KIT_LEGACY_OWNERSHIP_FILES. The four channel
-# libraries under a real `skill/` directory already identify a job-kit tree.
+# The four channel libraries under a real `skill/` directory already identify a
+# job-kit tree.
 KIT_OWNERSHIP_FILES="scripts/agents/install.sh scripts/agents/lib.sh
 scripts/aside/install.sh scripts/aside/lib.sh
 skill/job-profile/SKILL.md
@@ -162,7 +159,7 @@ refuse_profile_path() {
 
 # profile_probe_missing DIR — first required profile file DIR lacks, or empty.
 # A profile holds data/job_search.yaml plus data/answers.yaml (every emit copies
-# it from templates) or, on a profile older than answers.yaml, data/candidate.yaml.
+# it from templates).
 # job_search.yaml alone does not prove a profile, and this probe guards `rm -rf`.
 # An unreadable dir reports the same as a missing file: both mean this was not
 # proven to be a profile.
@@ -170,8 +167,8 @@ profile_probe_missing() {
   local dir="$1"
   if [ ! -f "${dir}/data/job_search.yaml" ]; then
     printf '%s\n' "data/job_search.yaml"
-  elif [ ! -f "${dir}/data/answers.yaml" ] && [ ! -f "${dir}/data/candidate.yaml" ]; then
-    printf '%s\n' "data/answers.yaml or data/candidate.yaml"
+  elif [ ! -f "${dir}/data/answers.yaml" ]; then
+    printf '%s\n' "data/answers.yaml"
   fi
 }
 
@@ -245,8 +242,8 @@ Usage: uninstall.sh                 # interactive menu (TTY required)
        uninstall.sh -h|--help
 
 Targets:
-  aside     Aside skills (job-company-scout, job-scout, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-list, job-match, job-stories, job-inbox, job-humanize, job-store)
-  agents    Coding-agent skills (job-company-scout, job-profile, job-list, job-match, job-stories, job-inbox, job-humanize, job-store, job-resume-refine, job-resume-review)
+  aside     Aside skills (job-company-scout, job-scout, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store)
+  agents    Coding-agent skills (job-company-scout, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store, job-resume-refine, job-resume-review)
   browser-use  Browser skills (job-scout, job-apply, job-prep) in coding-agent homes, plus
                the browser-use driver: its skill, its CLI, its state directory.
                Never a browser app bundle
@@ -281,12 +278,10 @@ uninstall_aside() {
     local dest_root name dest
     dest_root="$(resolve_aside_skills_root)" || exit 1
     echo "== job-kit Aside uninstall for ${dest_root} =="
-    unlink_legacy_skills "${dest_root}" "${repo}" || exit 1
     for name in ${SKILL_NAMES}; do
       dest="$(skill_dest "${dest_root}" "${name}")"
       unlink_skill "${dest}" "${repo}" "${name}"
     done
-    remove_legacy_user_skills "${repo}" "${dest_root}" "${SKILL_NAMES}" || exit 1
     echo "Uninstall completed for ${dest_root}"
   )
 }
@@ -319,12 +314,8 @@ uninstall_agents() {
       fi
       echo "== ${label} (${dest_root}) =="
       uninstall_skills_from "${dest_root}" "${repo}" "$(agents_names_for_root "${dest_root}" "${repo}")" || exit 1
-      if [ "${target}" = claude ]; then
-        unlink_worker_agent || exit 1
-      fi
     done
 
-    remove_legacy_codex_skills_dir "${repo}" || exit 1
     echo "Uninstall completed"
   )
 }
@@ -341,14 +332,13 @@ uninstall_browser_use() {
   (
     # shellcheck source=agents/lib.sh
     . "${repo}/scripts/agents/lib.sh"
-    local override dest_root target parent label name dest legacy_names
+    local override dest_root target parent label name dest
     local cli_failed=0
-    legacy_names="$(browser_legacy_skill_names_for_uninstall)"
 
     # Remove browser skills and dependencies unused by a remaining agents install.
     unlink_browser_skills_from() {
       local root="$1" n d agents_owned=0
-      for n in ${BROWSER_SKILL_NAMES} ${legacy_names}; do
+      for n in ${BROWSER_SKILL_NAMES}; do
         d="$(skill_dest "${root}" "${n}")"
         unlink_skill "${d}" "${repo}" "${n}"
       done
@@ -450,21 +440,6 @@ uninstall_browser_use() {
   )
 }
 
-# browser_legacy_skill_names_for_uninstall
-# job-profile-root is owned by agents whenever both targets are selected.
-browser_legacy_skill_names_for_uninstall() {
-  local name names=""
-  for name in ${BROWSER_LEGACY_SKILL_NAMES}; do
-    if [ "${name}" = job-profile-root ]; then
-      case " ${UNINSTALL_TARGETS} " in
-        *" agents "*) continue ;;
-      esac
-    fi
-    names="${names} ${name}"
-  done
-  printf '%s\n' "${names# }"
-}
-
 # clear_pointer_if_matches FILE PATH…
 # Removes FILE when its one-line content equals any PATH (string or physical).
 clear_pointer_if_matches() {
@@ -542,7 +517,7 @@ delete ${target} yourself, or remove the link"
     missing="$(profile_probe_missing "${path}")"
     [ -z "${missing}" ] \
       || die "refusing to delete profile root named by ${file}: ${path}
-missing or unreadable: ${missing} (a profile holds data/job_search.yaml plus data/answers.yaml or data/candidate.yaml)
+missing or unreadable: ${missing} (a profile holds data/job_search.yaml plus data/answers.yaml)
 fix or remove the pointer, or delete ${path} yourself"
   done <<EOF
 $(profile_pointer_files)
@@ -666,12 +641,6 @@ kit_owned_missing() {
       fi
     done
     if [ ! -f "${dir}/${rel}" ]; then
-      if [ "${rel}" = "skill/job-profile/SKILL.md" ] \
-        && [ ! -L "${dir}/skill/job-profile-init" ] \
-        && [ ! -L "${dir}/skill/job-profile-init/SKILL.md" ] \
-        && [ -f "${dir}/skill/job-profile-init/SKILL.md" ]; then
-        continue
-      fi
       printf '%s\n' "${rel}"
       return 0
     fi
@@ -741,58 +710,24 @@ plan_row() {
   fi
 }
 
-# plan_row_worker_agent_removal — the Claude worker agent copy row.
-# Rows: I remove copy | N not kit-owned | N not installed. Needs agents/lib.sh sourced.
-plan_row_worker_agent_removal() {
-  local dest
-  dest="$(worker_agent_dest)"
-  if [ -f "${dest}" ] && [ ! -L "${dest}" ] && grep -qF -- "${WORKER_AGENT_MARKER}" "${dest}"; then
-    printf 'I%sremove copy%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest}"
-  elif [ -e "${dest}" ] || [ -L "${dest}" ]; then
-    printf 'N%snot kit-owned%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest}"
-  else
-    printf 'N%snot installed%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest}"
-  fi
-}
-
 # plan_rows_aside — rows for the aside target. No mutation.
-# Mirrors uninstall_aside (below): LEGACY_SKILL_NAMES then SKILL_NAMES at the
-# resolved root, then the legacy user root. That second root is re-derived here
-# because aside/lib.sh:290 inlines it and exposes no accessor; the same-physical-
-# path guard aside/lib.sh:292-299 makes is mirrored with it, or the plan
-# double-reports under an ASIDE_SKILLS override.
+# Mirrors uninstall_aside (below): SKILL_NAMES at the resolved root.
 plan_rows_aside() {
   local repo="${REPO_ROOT}"
   (
     # shellcheck source=aside/lib.sh
     . "${repo}/scripts/aside/lib.sh"
-    local dest_root user_root name
+    local dest_root name
     dest_root="$(resolve_aside_skills_root)" || exit 1
     printf 'H%saside%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest_root}"
-    legacy_walk="${LEGACY_SKILL_NAMES}"
-    for name in ${legacy_walk}; do
-      plan_row "$(skill_dest "${dest_root}" "${name}")" "${name}" legacy
-    done
     for name in ${SKILL_NAMES}; do
       plan_row "$(skill_dest "${dest_root}" "${name}")" "${name}" current
-    done
-    user_root="${HOME}/.aside/u/${ASIDE_ACCOUNT_ID}/skills/user"
-    [ -d "${user_root}" ] || exit 0
-    printf 'H%saside (legacy user root)%s%s\n' "${ROW_FS}" "${ROW_FS}" "${user_root}"
-    for name in ${legacy_walk}; do
-      plan_row "$(skill_dest "${user_root}" "${name}")" "${name}" legacy
-    done
-    # aside/lib.sh:295 stops after legacy names when the two roots are one tree.
-    paths_equal "${user_root}" "${dest_root}" && exit 0
-    for name in ${SKILL_NAMES}; do
-      plan_row "$(skill_dest "${user_root}" "${name}")" "${name}" current
     done
   )
 }
 
 # plan_rows_agents — rows for the agents target. No mutation.
-# Mirrors uninstall_agents (below), including the override early exit (which also
-# makes the legacy Codex sweep unreachable) and the
+# Mirrors uninstall_agents (below), including the override early exit and the
 # parent-or-root eligibility test. link_only=1 throughout: agents/lib.sh:300
 # requires a symlink, never a marked copy.
 plan_rows_agents() {
@@ -804,7 +739,7 @@ plan_rows_agents() {
     override="$(resolve_override_skills)" || exit 1
     if [ -n "${override}" ]; then
       printf 'H%sagents (override)%s%s\n' "${ROW_FS}" "${ROW_FS}" "${override}"
-      for name in ${LEGACY_SKILL_NAMES} $(agents_names_for_root "${override}" "${repo}"); do
+      for name in $(agents_names_for_root "${override}" "${repo}"); do
         plan_row "$(skill_dest "${override}" "${name}")" "${name}" current 1
       done
       exit 0
@@ -817,34 +752,18 @@ plan_rows_agents() {
         printf 'N%snothing to uninstall%s%s\n' "${ROW_FS}" "${ROW_FS}" "${root}"; continue
       fi
       printf 'H%sagents · %s%s%s\n' "${ROW_FS}" "${label}" "${ROW_FS}" "${root}"
-      for name in ${LEGACY_SKILL_NAMES}; do
-        plan_row "$(skill_dest "${root}" "${name}")" "${name}" legacy 1
-      done
       for name in $(agents_names_for_root "${root}" "${repo}"); do
         plan_row "$(skill_dest "${root}" "${name}")" "${name}" current 1
       done
-      if [ "${target}" = claude ]; then
-        plan_row_worker_agent_removal
-      fi
-    done
-    root="${HOME}/.codex/skills"
-    [ -d "${root}" ] || [ -L "${root}" ] || exit 0
-    printf 'H%sagents (legacy Codex root)%s%s\n' "${ROW_FS}" "${ROW_FS}" "${root}"
-    for name in ${SKILL_NAMES} ${LEGACY_SKILL_NAMES}; do
-      plan_row "$(skill_dest "${root}" "${name}")" "${name}" legacy 1
     done
   )
 }
 
 # plan_rows_browser_use — rows for the browser-use target. No mutation.
 # Mirrors plan_rows_agents over BROWSER_SKILL_NAMES, then adds the driver
-# section. Two deliberate differences from that mirror:
-#   - legacy rows come from BROWSER_LEGACY_SKILL_NAMES, not the agents-channel
-#     list, and there is no legacy Codex root — this channel never installed
-#     there;
-#   - the override branch does not end the walk: a prior --target install may
-#     still sit under the default homes, and --path may have written the
-#     driver under CLAUDE_SKILLS as well.
+# section. One deliberate difference from that mirror: the override branch does
+# not end the walk: a prior --target install may still sit under the default
+# homes, and --path may have written the driver under CLAUDE_SKILLS as well.
 # link_only=1 throughout: this channel only ever symlinks (agents/lib.sh:300).
 plan_rows_browser_use() {
   local repo="${REPO_ROOT}" state
@@ -852,8 +771,7 @@ plan_rows_browser_use() {
   (
     # shellcheck source=agents/lib.sh
     . "${repo}/scripts/agents/lib.sh"
-    local override target root parent label name dest bin agents_owned n legacy_names
-    legacy_names="$(browser_legacy_skill_names_for_uninstall)"
+    local override target root parent label name dest bin agents_owned n
     override="$(resolve_override_skills)" || exit 1
     plan_browser_shared_deps() {
       local plan_root="$1" agents_owned=0 pn pname
@@ -885,9 +803,6 @@ plan_rows_browser_use() {
       for name in ${BROWSER_SKILL_NAMES}; do
         plan_row "$(skill_dest "${override}" "${name}")" "${name}" current 1
       done
-      for name in ${legacy_names}; do
-        plan_row "$(skill_dest "${override}" "${name}")" "${name}" legacy 1
-      done
       plan_browser_shared_deps "${override}"
     else
       for target in ${AGENT_TARGETS}; do
@@ -900,9 +815,6 @@ plan_rows_browser_use() {
         printf 'H%sbrowser-use · %s%s%s\n' "${ROW_FS}" "${label}" "${ROW_FS}" "${root}"
         for name in ${BROWSER_SKILL_NAMES}; do
           plan_row "$(skill_dest "${root}" "${name}")" "${name}" current 1
-        done
-        for name in ${legacy_names}; do
-          plan_row "$(skill_dest "${root}" "${name}")" "${name}" legacy 1
         done
         plan_browser_shared_deps "${root}"
       done
@@ -1053,7 +965,7 @@ render_plan() {
     flush_pend
 
     if [ "${k}" = I ] && [ -n "${leaf}" ]; then
-      # Labels from plan_row: "remove link (current)" / "remove copy (legacy)".
+      # Labels from plan_row: "remove link (current)" / "remove copy (current)".
       case "${lab}" in
         "remove link ("*")"|"remove copy ("*")")
           rest="${lab#remove }"
@@ -1214,7 +1126,7 @@ links_owned_by() {
       # The union, not SKILL_NAMES: a browser-channel link under an agent home
       # is just as stranded by a purge as a profile one, whichever target
       # installed it.
-      for n in ${ALL_SKILL_NAMES} ${LEGACY_SKILL_NAMES}; do
+      for n in ${ALL_SKILL_NAMES}; do
         owned_by_root "$(skill_dest "${r}" "${n}")" "${n}" "${dest}" "${phys}"
       done
     }
@@ -1245,16 +1157,6 @@ links_owned_by() {
         fi
         scan_root "${root}"
       done
-      # Older docs pointed Codex at ~/.codex/skills, and
-      # `remove_legacy_codex_skills_dir` still unlinks there — so under the raw
-      # $HOME it is normally not a survivor. Except with an override set:
-      # uninstall_agents returns right after walking CLAUDE_SKILLS and never
-      # reaches that call, so the legacy root survives the unlink phase and has
-      # to be scanned like any other root the phase cannot reach.
-      if [ "${scope}" != survivors ] || [ "${base}" != "${HOME}" ] \
-        || [ -n "${override:-}" ]; then
-        scan_root "${base}/.codex/skills"
-      fi
     done <<EOF
 $(home_bases)
 EOF
@@ -1273,7 +1175,7 @@ EOF
         printf '%s\n' "${blocker} (exists but cannot be inspected)"
         return 0
       fi
-      for n in ${SKILL_NAMES} ${LEGACY_SKILL_NAMES}; do
+      for n in ${SKILL_NAMES}; do
         owned_by_root "$(skill_dest "${r}" "${n}")" "${n}" "${dest}" "${phys}"
       done
     }
@@ -1282,8 +1184,6 @@ EOF
     # skills under other accounts.
     # Every existing u/<account> is walked, not just ASIDE_ACCOUNT: skills
     # installed under another account outlive a purge run without it set.
-    # `builtin` is the current root; `user` is the legacy one
-    # remove_legacy_user_skills clears.
     if [ -n "${ASIDE_SKILLS:-}" ]; then
       case "${ASIDE_SKILLS}" in
         /*) scan_root "${ASIDE_SKILLS}" ;;
@@ -1309,21 +1209,18 @@ EOF
         [ -d "${account_dir}" ] || continue
         # scope=survivors: uninstall_aside only reaches ASIDE_ACCOUNT under the
         # raw $HOME, so every other account — and every other base — survives it.
-        # Exempt it only when both of its roots are inspectable: an unsearchable
-        # one hides its links from uninstall_aside too, exactly as for agents.
+        # Exempt it only when its root is inspectable: an unsearchable one
+        # hides its links from uninstall_aside too, exactly as for agents.
         if [ "${scope}" = survivors ] && [ "${base}" = "${HOME}" ] \
           && [ "${account_dir}" = "${base}/.aside/u/${ASIDE_ACCOUNT_ID}/" ] \
-          && [ -z "$(first_uninspectable "${account_dir}skills/builtin")" ] \
-          && [ -z "$(first_uninspectable "${account_dir}skills/user")" ]; then
+          && [ -z "$(first_uninspectable "${account_dir}skills/builtin")" ]; then
           # An override sends the unlink phase to that root instead, so
           # skills/builtin is not covered by the exemption; scan it or an
           # irreversible remove_profile runs before the purge finds the link.
-          # remove_legacy_user_skills still clears skills/user either way.
           [ -z "${aside_override}" ] || scan_root "${account_dir}skills/builtin"
           continue
         fi
         scan_root "${account_dir}skills/builtin"
-        scan_root "${account_dir}skills/user"
       done
     done <<EOF
 $(home_bases)
@@ -1506,12 +1403,6 @@ preflight_targets() {
             for target in ${AGENT_TARGETS}; do
               agent_skills_root "${target}"
             done
-            # The legacy Codex root is walked by the agents target only:
-            # uninstall_browser_use never calls remove_legacy_codex_skills_dir,
-            # so refusing on that root would block a target that cannot touch it.
-            if [ "${t}" = agents ]; then
-              printf '%s\n' "${HOME}/.codex/skills"
-            fi
           fi
         )"
         unwritable_roots "${roots}" "${t}"
@@ -1527,7 +1418,6 @@ preflight_targets() {
           # shellcheck source=aside/lib.sh
           . "${REPO_ROOT}/scripts/aside/lib.sh"
           resolve_aside_skills_root
-          printf '%s\n' "${HOME}/.aside/u/${ASIDE_ACCOUNT_ID}/skills/user"
         )"
         unwritable_roots "${roots}" aside
         unremovable_copies "${roots}"
@@ -1624,17 +1514,17 @@ unremovable_skill_entries() {
   if [ "${target}" = agents ]; then
     # shellcheck source=agents/lib.sh
     . "${REPO_ROOT}/scripts/agents/lib.sh"
-    names="${SKILL_NAMES} ${LEGACY_SKILL_NAMES}"
+    names="${SKILL_NAMES}"
   elif [ "${target}" = browser-use ]; then
     # Its own set, not the union: refusing on an agents-channel link this target
     # will never unlink would block a run that was always going to succeed.
     # shellcheck source=agents/lib.sh
     . "${REPO_ROOT}/scripts/agents/lib.sh"
-    names="${BROWSER_SKILL_NAMES} $(browser_legacy_skill_names_for_uninstall) ${BROWSER_SHARED_DEPS} browser-use"
+    names="${BROWSER_SKILL_NAMES} ${BROWSER_SHARED_DEPS} browser-use"
   elif [ "${target}" = aside ]; then
     # shellcheck source=aside/lib.sh
     . "${REPO_ROOT}/scripts/aside/lib.sh"
-    names="${SKILL_NAMES} ${LEGACY_SKILL_NAMES}"
+    names="${SKILL_NAMES}"
   else
     die "internal error: unremovable_skill_entries unknown target: ${target}"
   fi
@@ -1699,7 +1589,7 @@ unremovable_copies() {
     for name in $(
       # shellcheck source=aside/lib.sh
       . "${REPO_ROOT}/scripts/aside/lib.sh"
-      printf '%s %s\n' "${SKILL_NAMES}" "${LEGACY_SKILL_NAMES}"
+      printf '%s\n' "${SKILL_NAMES}"
     ); do
       dest="${root}/${name}"
       [ -d "${dest}" ] || continue

@@ -4,14 +4,9 @@
 $script:AsideCoreSkillNames = @('job-store')
 $script:AsideSkillNames = @(
   'job-company-scout', 'job-scout', 'job-apply', 'job-prep', 'job-resume-refine', 'job-resume-review',
-  'job-profile', 'job-list', 'job-match', 'job-stories',
+  'job-profile', 'job-match', 'job-stories',
   'job-inbox', 'job-humanize'
 ) + $script:AsideCoreSkillNames
-$script:AsideLegacySkillNames = @(
-  'job-discovery', 'job-application', 'profile-scaffold',
-  'application-stage', 'profile-init', 'job-profile-config',
-  'job-tracker', 'job-resume', 'job-profile-me', 'job-pitch', 'job-profile-root'
-)
 $script:AsideKitMarker = '.job-kit'
 
 # Resolve-AsideSkillsRoot
@@ -155,62 +150,8 @@ function Unlink-AsideSkill {
   Write-Host "removed: $Dest"
 }
 
-# Unlink-AsideLegacySkills DEST_ROOT REPO
-# Removes DEST_ROOT/<legacy> when kit-owned (old symlink or marked copy).
-function Unlink-AsideLegacySkills {
-  param(
-    [Parameter(Mandatory = $true)][string]$DestRoot,
-    [Parameter(Mandatory = $true)][string]$Repo
-  )
-  foreach ($name in $script:AsideLegacySkillNames) {
-    $dest = Get-SkillDest $DestRoot $name
-    if (-not (Test-Path -LiteralPath $dest) -and -not (Test-ReparsePoint $dest)) {
-      continue
-    }
-    if (Test-AsideKitOwned $dest $Repo $name) {
-      try {
-        Remove-KitLinkOrItem $dest
-      } catch {
-        throw "failed to remove legacy: $dest : $($_.Exception.Message)"
-      }
-      Write-Host "removed legacy: $dest"
-    }
-  }
-}
-
-# Remove-AsideLegacyUserSkills REPO [DEST_ROOT] [NAMES]
-# Drop kit-owned current + legacy names under ~/.aside/u/<account>/skills/user.
-# When DEST_ROOT is the same physical tree as skills/user, only remove legacy.
-function Remove-AsideLegacyUserSkills {
-  param(
-    [Parameter(Mandatory = $true)][string]$Repo,
-    [string]$DestRoot = '',
-    [string[]]$Names = $null
-  )
-  if ($null -eq $Names) { $Names = $script:AsideSkillNames }
-  $account = '0'
-  if ($env:ASIDE_ACCOUNT) { $account = $env:ASIDE_ACCOUNT }
-  $userRoot = Join-Path $script:KitHome ".aside\u\$account\skills\user"
-  if (-not (Test-Path -LiteralPath $userRoot -PathType Container)) {
-    return
-  }
-  $userPhys = Resolve-PhysicalPath $userRoot
-  if ($DestRoot -and (Test-Path -LiteralPath $DestRoot -PathType Container)) {
-    $destPhys = Resolve-PhysicalPath $DestRoot
-    if (Test-PathsEqual $userPhys $destPhys) {
-      Unlink-AsideLegacySkills $userRoot $Repo
-      Write-Host "skipped user skill migration: install dest is $userPhys"
-      return
-    }
-  }
-  Unlink-AsideLegacySkills $userRoot $Repo
-  foreach ($name in $Names) {
-    Unlink-AsideSkill (Get-SkillDest $userRoot $name) $Repo $name
-  }
-}
-
 # Install-AsideSkillsInto DEST_ROOT REPO [FORCE]
-# Ensure root, Copy-AsideSkill each AsideSkillNames, unlink legacy.
+# Ensure root, Copy-AsideSkill each AsideSkillNames.
 function Install-AsideSkillsInto {
   param(
     [Parameter(Mandatory = $true)][string]$DestRoot,
@@ -223,5 +164,4 @@ function Install-AsideSkillsInto {
     $dest = Get-SkillDest $DestRoot $name
     Copy-AsideSkill $source $dest $Force $Repo
   }
-  Unlink-AsideLegacySkills $DestRoot $Repo
 }

@@ -4,10 +4,7 @@
 
 # Skill folder names under skill/ that Aside may load (Aside channel only).
 CORE_SKILL_NAMES="job-store"
-SKILL_NAMES="job-company-scout job-scout job-apply job-prep job-resume-refine job-resume-review job-profile job-list job-match job-stories job-inbox job-humanize ${CORE_SKILL_NAMES}"
-# Prior Aside basenames from this kit; install/uninstall may remove orphans.
-# Predicates: kit symlink OR kit copy (.job-kit marker). Source dir need not exist for legacy links.
-LEGACY_SKILL_NAMES="job-discovery job-application profile-scaffold application-stage profile-init job-profile-config job-tracker job-resume job-profile-me job-pitch job-profile-root"
+SKILL_NAMES="job-company-scout job-scout job-apply job-prep job-resume-refine job-resume-review job-profile job-match job-stories job-inbox job-humanize ${CORE_SKILL_NAMES}"
 
 # Marker written at DEST/.job-kit so uninstall can tell kit copies from foreign dirs.
 KIT_MARKER=".job-kit"
@@ -143,25 +140,6 @@ remove_owned_path() {
   fi
 }
 
-# unlink_legacy_skills DEST_ROOT REPO [NAMES]
-# Removes DEST_ROOT/<legacy> when kit-owned (old symlink or marked copy).
-# NAMES defaults to LEGACY_SKILL_NAMES.
-# Source dir need not exist (post-rename orphans). Prints status lines.
-# Side effects: may rm kit-owned legacy paths. Does not touch foreign paths.
-unlink_legacy_skills() {
-  local dest_root="$1" repo="$2" names="${3:-${LEGACY_SKILL_NAMES}}" name dest
-  for name in ${names}; do
-    dest="$(skill_dest "${dest_root}" "${name}")"
-    if [ ! -e "${dest}" ] && [ ! -L "${dest}" ]; then
-      continue
-    fi
-    if is_kit_owned "${dest}" "${repo}" "${name}"; then
-      remove_owned_path "${dest}" || return 1
-      echo "removed legacy: ${dest}"
-    fi
-  done
-}
-
 # ensure_aside_skills_root DEST_ROOT
 # Creates DEST_ROOT only if its parent already exists (Aside already set up).
 # Side effects: may mkdir DEST_ROOT. Returns 1 if parent is missing.
@@ -183,8 +161,8 @@ ensure_aside_skills_root() {
 }
 
 # install_skills_into DEST_ROOT REPO FORCE
-# Copies every SKILL_NAMES entry into DEST_ROOT; then unlinks legacy names there.
-# Side effects: may mkdir, copy trees, remove kit-owned legacy paths.
+# Copies every SKILL_NAMES entry into DEST_ROOT.
+# Side effects: may mkdir, copy trees.
 install_skills_into() {
   local dest_root="$1" repo="$2" force="$3" name source dest
   ensure_aside_skills_root "${dest_root}" || return 1
@@ -193,7 +171,6 @@ install_skills_into() {
     dest="$(skill_dest "${dest_root}" "${name}")"
     copy_skill "${source}" "${dest}" "${force}" "${repo}" || return 1
   done
-  unlink_legacy_skills "${dest_root}" "${repo}" || return 1
 }
 
 # require_skill_source SOURCE
@@ -293,33 +270,4 @@ unlink_skill() {
   fi
   remove_owned_path "${dest}" || return 1
   echo "removed: ${dest}"
-}
-
-# remove_legacy_user_skills REPO [DEST_ROOT] [NAMES] [LEGACY]
-# Drop kit-owned SKILL_NAMES + LEGACY under ~/.aside/u/<account>/skills/user
-# so reinstall does not leave stale user/ trees after the channel moves to builtin.
-# When DEST_ROOT is the same physical path as skills/user, only remove LEGACY basenames
-# (do not delete current SKILL_NAMES just installed there via ASIDE_SKILLS override).
-# Side effects: may rm kit-owned paths under skills/user.
-# NAMES (optional, 3rd arg) narrows the current-name sweep.
-remove_legacy_user_skills() {
-  local repo="$1" dest_root="${2:-}" names="${3:-${SKILL_NAMES}}"
-  local account="${ASIDE_ACCOUNT:-0}" user_root name dest
-  local user_phys dest_phys
-  user_root="${HOME}/.aside/u/${account}/skills/user"
-  [ -d "${user_root}" ] || return 0
-  user_phys="$(cd "${user_root}" && pwd -P)"
-  if [ -n "${dest_root}" ] && [ -d "${dest_root}" ]; then
-    dest_phys="$(cd "${dest_root}" && pwd -P)"
-    if [ "${user_phys}" = "${dest_phys}" ]; then
-      unlink_legacy_skills "${user_root}" "${repo}" "${LEGACY_SKILL_NAMES}" || return 1
-      echo "skipped user skill migration: install dest is ${user_phys}"
-      return 0
-    fi
-  fi
-  unlink_legacy_skills "${user_root}" "${repo}" "${LEGACY_SKILL_NAMES}" || return 1
-  for name in ${names}; do
-    dest="$(skill_dest "${user_root}" "${name}")"
-    unlink_skill "${dest}" "${repo}" "${name}" || return 1
-  done
 }

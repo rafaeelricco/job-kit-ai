@@ -1,9 +1,8 @@
 """Pin agreements no single shipped script can assert about itself.
 
 Evidence cells, fit levels, guidance enums, duplicate-url wording, and scaffold error
-scope are compared across the match modules. ``check_parse.check`` is driven
-through the public ``check`` entry point against the whole-token table; the
-scorer verifies quotes verbatim and has no token matcher to drift. Tracker query keys in
+scope are compared across the match modules. The scorer verifies quotes
+verbatim and has no token matcher to drift. Tracker query keys in
 schema-dossier.md must equal ``normalize_url.TRACKER_*``.
 """
 
@@ -22,9 +21,7 @@ models = harness.load(harness.MATCH / "models.py")
 score = harness.load(harness.MATCH / "score.py")
 scaffold_guidance = harness.load(harness.MATCH / "scaffold_guidance.py")
 validate_guidance = harness.load(harness.MATCH / "validate_guidance.py")
-check_parse = harness.load(harness.REFINE / "check_parse.py")
 normalize_url = harness.load(harness.STORE / "normalize_url.py")
-normalize_source = harness.load(harness.STORE / "normalize_source.py")
 validate_dossier = harness.load(harness.STORE / "validate_dossier.py")
 FLOW_READ: Path = harness.SKILL / "job-store" / "references" / "flows" / "flow-read.md"
 
@@ -64,25 +61,6 @@ FLOW_MUTATE: Path = (
 )
 FLOW_PREFLIGHT: Path = (
     harness.SKILL / "job-scout" / "references" / "flows" / "flow-preflight.md"
-)
-
-
-@dataclass(frozen=True)
-class BoundaryCase:
-    """One text/token pair both whole-token matchers must agree on."""
-
-    text: str
-    token: str
-    expected: bool
-
-
-BOUNDARY_CASES: Tuple[BoundaryCase, ...] = (
-    BoundaryCase("reactñ stack", "react", False),
-    BoundaryCase("ongoing work", "go", False),
-    BoundaryCase("c# and .net", "c#", True),
-    BoundaryCase("node.js dev", "node.js", True),
-    BoundaryCase("gestão de café", "café", True),
-    BoundaryCase("react native", "react", True),
 )
 
 
@@ -164,22 +142,6 @@ SCAFFOLD_CASES: Tuple[ScaffoldCase, ...] = (
 
 DUPLICATE_URL: str = "https://example.test/duplicate"
 DUPLICATE_MESSAGE: str = "duplicate JobProfile url"
-
-
-def check_parse_contains(text: str, token: str) -> bool:
-    """Run ``check_parse``'s own matcher by asking ``check`` for one identity token.
-
-    ``check`` reports a token it never found under ``missing``; the out-of-order
-    branch cannot fire for a single identity token, whose cursor is always 0. So an
-    empty ``missing`` list is exactly "the real matcher found this token".
-    """
-    expected: Dict[str, object] = {
-        "identity": [token],
-        "roles": [],
-        "skills": [],
-    }
-    verdict = check_parse.check(text, expected)
-    return not verdict["missing"]
 
 
 def instruction_text(path: Path) -> str:
@@ -337,58 +299,12 @@ class EnumDriftTests(unittest.TestCase):
             emittable_warnings() | frozenset({"no_relevant_role"}),
         )
 
-    def test_alias_targets_are_shipped_pack_ids(self):
-        """Every fold target must name a pack some deck declares.
-
-        The aliases are policy, not derivation (a host cannot be mapped to an
-        id by rule), so nothing else catches a target that was renamed out of
-        the deck or typo'd — the fold would simply mint a new label.
-
-        The runtime authority is the operator's own deck, which tests never
-        read (`tests/test_prose.py` keeps the profile root out of the suite),
-        so the shipped template stands in for it. OPERATOR_ONLY names the ids
-        the template omits but an operator deck may declare; each one is a
-        template gap, not an alias defect.
-        """
-        # The template ships board-API packs only, and no LinkedIn or
-        # hiring.cafe pack; stored dossiers still carry these sources.
-        operator_only = frozenset({"ashby", "greenhouse", "hiring-cafe", "linkedin-jobs"})
-        declared = frozenset(
-            re.findall(r"(?m)^  - id:\s*(\S+)", DECK.read_text(encoding="utf-8"))
-        )
-        self.assertTrue(declared, "parsed no pack ids from the shipped deck")
-        for alias, target in sorted(normalize_source.ALIASES.items()):
-            with self.subTest(alias=alias):
-                self.assertIn(target, declared | operator_only)
-
-    def test_no_alias_target_is_itself_an_alias(self):
-        """A fold must land in one hop, or `canonical` would depend on order."""
-        aliases = normalize_source.ALIASES
-        self.assertEqual(frozenset(aliases.values()) & frozenset(aliases), frozenset())
-
-    def test_alias_keys_are_not_themselves_pack_ids(self):
-        """A deck id must never be an alias key, or a real source would fold away."""
-        declared = frozenset(
-            re.findall(r"(?m)^  - id:\s*(\S+)", DECK.read_text(encoding="utf-8"))
-        )
-        self.assertEqual(frozenset(normalize_source.ALIASES) & declared, frozenset())
-
-
-class BoundaryAgreementTests(unittest.TestCase):
     def test_score_has_no_token_matcher_to_drift(self):
         """Quotes are verified verbatim (whitespace-folded), not by token match."""
         self.assertFalse(hasattr(score, "_contains_token"))
         self.assertTrue(score.quote_in("needs  React\nand Go", ("We needs React and Go daily",)))
         self.assertFalse(score.quote_in("React Native", ("Senior React", "Native apps")))
         self.assertFalse(score.quote_in("React", None))
-
-    def test_check_parse_matcher_agrees_with_table(self):
-        for case in BOUNDARY_CASES:
-            with self.subTest(text=case.text, token=case.token):
-                self.assertEqual(
-                    check_parse_contains(case.text, case.token), case.expected
-                )
-
 
 class PolicyAgreementTests(unittest.TestCase):
     def test_duplicate_url_message_is_shared(self):
@@ -497,9 +413,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("`work_model: remote` alone", gate)
         self.assertNotIn("a named `locations` entry", gate)
         rank = instruction_text(FLOW_RANK)
-        self.assertIn("`score` is run-local: it is never written to a dossier", rank)
-        self.assertNotIn("bucket", rank)
-        self.assertNotIn("direct_regions", rank)
+        self.assertNotIn("`score`", rank)
 
     def test_search_in_drop_never_reads_remote_postings(self):
         clause = "onsite or hybrid-without-remote place that matches no `location.search_in` entry"
@@ -509,47 +423,22 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
                 self.assertIn(clause, text)
                 self.assertNotIn("location-restricted", text)
 
-    def test_job_match_guards_empty_and_legacy_location(self):
+    def test_job_match_guards_empty_location(self):
         contract = instruction_text(CONTRACT_MATCH)
         self.assertIn("(never under `worldwide` or an empty `search_in`)", contract)
         for path in (FLOW_JOB_MATCH, FLOW_PREFLIGHT):
             text = instruction_text(path)
             with self.subTest(path=path):
-                self.assertIn("presence of `location.also_eligible_from` or `direct_regions`, including empty values", text)
                 self.assertIn("/job-profile continue fill basics.country", text)
                 self.assertIn("missing or unresolved", text)
         state = instruction_text(harness.SKILL / "job-match" / "references" / "schemas" / "schema-state.md")
         self.assertIn('"residence": { "country": null, "regions": [] }', state)
         self.assertNotIn("country_code", state)
-        self.assertNotIn("also_eligible_from", state)
 
-    def test_legacy_candidate_yaml_moves_before_any_fact_reader_runs(self):
-        mutate = instruction_text(FLOW_MUTATE)
-        self.assertIn("legacy `data/candidate.yaml` present → move its valued keys in one confirm cycle", mutate)
-        self.assertIn("| `screening_defaults.qa[]` | `answers.yaml` `qa[]`, appended verbatim |", mutate)
-        self.assertIn(
-            "| `work_preferences_from_resume.willing_to_*` | `job_search.yaml` `availability`: assessments → "
-            "`technical_assessment`, drug tests → `drug_test`, background checks → `background_check` |",
-            mutate,
-        )
+    def test_screening_reads_availability_from_job_search(self):
         screening = instruction_text(harness.SKILL / "job-apply" / "references" / "contracts" / "contract-screening.md")
         self.assertIn("`job_search.yaml` `availability` prints them", screening)
         self.assertNotIn("screening_defaults", screening)
-        self.assertIn("create it from `./templates/data/answers.yaml`", mutate)
-        self.assertIn("after every rename succeeds, delete `data/candidate.yaml`", mutate)
-        self.assertIn("moved `qa[]` rows keep their `confirmed_at`", mutate)
-        profile = instruction_text(harness.SKILL / "job-profile" / "SKILL.md")
-        self.assertIn("when the operator runs `/job-profile` itself (not a skill loading this edit path)", profile)
-        stop = "`data/candidate.yaml` present → stop; migrate via `/job-profile`."
-        readers = (
-            harness.SKILL / "job-apply" / "SKILL.md",
-            harness.SKILL / "job-prep" / "SKILL.md",
-            harness.SKILL / "job-match" / "SKILL.md",
-            FLOW_PREFLIGHT,
-        )
-        for path in readers:
-            with self.subTest(path=str(path.relative_to(harness.SKILL))):
-                self.assertIn(stop, instruction_text(path))
 
     def test_careers_pack_stays_keep_only(self):
         mutate = instruction_text(FLOW_MUTATE)
@@ -754,16 +643,11 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("the limit is not a coverage cap", search)
         self.assertIn("never `list_truncated`; the next run resumes from state", search)
 
-    def test_stack_diagnostic_does_not_gate_full_matching(self):
+    def test_match_level_gates_persist(self):
         rank = instruction_text(FLOW_RANK)
         match_gate = instruction_text(FLOW_MATCH_GATE)
         reader = instruction_text(FLOW_READ)
-        self.assertIn("either list empty → unscored (`—`)", rank)
-        self.assertIn("keep that diagnostic value and continue to job match", rank)
-        self.assertIn("never invent requirements from the profile", rank)
         self.assertIn("every input row proceeds to match below", match_gate)
-        self.assertIn("including low or unknown rank `score`", match_gate)
-        self.assertIn("rank `score` is diagnostic only; it never filters a row", match_gate)
         self.assertIn("keep: match level `perfect_fit`, `strong`, or `medium`", match_gate)
         self.assertIn('`job-match/references/contracts/contract-match.md` "fit levels"', match_gate)
         self.assertIn("a final level `low` goes to gaps as `match below bar`", match_gate)
@@ -775,7 +659,6 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         shared = instruction_text(harness.MATCH.parent / "references" / "flows" / "flow-score.md")
         self.assertIn("`job-match/references/flows/flow-score.md`", match_gate)
         self.assertIn("then **score**, once for that row", shared)
-        self.assertIn("low or unknown `score` does not prevent a new dossier", reader)
 
         obsolete = (
             "match_score",
@@ -789,6 +672,8 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
             "integer `score` ≤ 7",
             "integer `score` 8–10",
             "unscored rows get no new dossier",
+            "rank `score`",
+            "stack.py",
         )
         for text in (rank, match_gate, reader):
             for phrase in obsolete:
@@ -841,13 +726,10 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         )
         self.assertIn("current `job_search.yaml` `salary_expectations.min` and this row's raw `salary`", queue)
         self.assertIn("fail only when the result's `below_min` is true", queue)
-        self.assertIn("ignore any legacy dossier `pay_usd_year` row", queue)
         self.assertIn("a `pay.py` exit 1 stops the queue", queue)
-        self.assertIn("`salary_expectations.salary_range_usd`, a `min` / `target` with `amount` or `period`", queue)
-        self.assertIn("migrate via `/job-profile`. no row passes clause 7 on a stop", queue)
+        self.assertIn("fix via `/job-profile`. no row passes clause 7 on a stop", queue)
         schema = instruction_text(SCHEMA_DOSSIER)
         self.assertIn("keep printed `salary` as an application fact", schema)
-        self.assertIn("accept legacy `pay_usd_year` rows when reading dossiers and omit them when writing", schema)
 
 
 class EvidenceIsolationTests(unittest.TestCase):
