@@ -192,6 +192,18 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(data["score"], 40)
         self.assertTrue(data["capped"])
 
+    def test_scan_and_misspellings_accepted_and_scored(self) -> None:  # FR-3.1, FR-3.2
+        criteria = {"positioning": 4, "skills": 4, "organization": 4, "visual": 4, "writing": 4, "parsing": 4}
+        scan_report = {"format": "docx", "bytes": 1, "pages": None,
+                       "issues": [{"code": "hidden_text", "severity": "blocking", "page": None, "detail": "3 words"}]}
+        cases = (({"criteria": criteria, "scan": scan_report}, "score", 40),
+                 ({"criteria": criteria, "misspellings": 2}, "weighted_score", 93))  # 65 of 70 assessed points
+        for payload, key, expected in cases:
+            with self.subTest(payload=payload):
+                jsonschema.validate(payload, TOOL_SCHEMAS["score_resume_review"].input_schema)
+                self.assertEqual(ok("score_resume_review", {"criteria": criteria})[key], 100)
+                self.assertEqual(ok("score_resume_review", payload)[key], expected)
+
     def test_invalid_payload(self) -> None:  # FR-3.5
         cases = {
             "criteria.skills: rating must be an integer 0-4": {"criteria": {"skills": 5}},

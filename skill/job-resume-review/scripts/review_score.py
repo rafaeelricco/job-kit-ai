@@ -4,6 +4,8 @@
 stdin:  {"criteria": {"positioning"|"skills"|"organization"|"visual"|"writing"|"parsing": 0-4 | null},
          "bullets": [{"id": str, "rating": 0-4, "recent": bool}],
          "blocking": [str],
+         "scan": scan_cv.py stdout; each issue with severity "blocking" joins blocking,
+         "misspellings": int >= 0; two or more cap the writing rating at 2,
          "requirements": [{"id": str, "kind": "must"|"preference"|"unclassified", "credit": 0 | 0.5 | 1}]}
         Every key is optional; a missing or null criterion, or a missing bullets key, is unassessed.
         An empty bullets array means the CV has no achievement descriptions and rates 0.
@@ -15,11 +17,13 @@ from __future__ import annotations
 
 import json
 import sys
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 VERSION = 2
 WEIGHTS = {"positioning": 15, "bullets": 30, "skills": 15, "organization": 10, "visual": 5, "writing": 10, "parsing": 15}
 CAP = 40
+MISSPELLING_LIMIT = 2  # this many misspellings or more cap Writing ...
+WRITING_CAP = 2        # ... at this rating
 KIND_WEIGHTS = {"must": 2, "preference": 1, "unclassified": 1}
 CREDITS = (0, 0.5, 1)
 RATED = [name for name in WEIGHTS if name != "bullets"]
@@ -68,6 +72,23 @@ def alignment(requirements: Any) -> Optional[int]:
     return half_up(100 * credited / total) if total else None
 
 
+def scan_blocking(scan: Any) -> List[str]:
+    """scan_cv.py stdout -> one string per issue whose severity is "blocking"; no scan -> []."""
+    if scan is None:
+        return []
+    issues = scan.get("issues") if isinstance(scan, dict) else None
+    if not isinstance(issues, list) or not all(isinstance(i, dict) and isinstance(i.get("code"), str) for i in issues):
+        raise InputError("scan: must be scan_cv.py output with an issues array")
+    return [f"{i['code']}: {i.get('detail') or ''}".rstrip(": ") for i in issues if i.get("severity") == "blocking"]
+
+
+def misspellings(payload: Dict[str, Any]) -> int:
+    count = payload.get("misspellings", 0)
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise InputError("misspellings: must be a non-negative integer")
+    return count
+
+
 def score(payload: Any) -> Dict[str, Any]:
     if not isinstance(payload, dict):
         raise InputError("payload must be an object")
@@ -77,7 +98,10 @@ def score(payload: Any) -> Dict[str, Any]:
     blocking = payload.get("blocking", [])
     if not isinstance(blocking, list) or not all(isinstance(b, str) and b for b in blocking):
         raise InputError("blocking: must be an array of non-empty strings")
+    blocking = blocking + scan_blocking(payload.get("scan"))
     ratings = {name: None if given.get(name) is None else rating(given[name], f"criteria.{name}") for name in RATED}
+    if misspellings(payload) >= MISSPELLING_LIMIT and ratings["writing"] is not None:
+        ratings["writing"] = min(ratings["writing"], WRITING_CAP)
     ratings["bullets"] = bullet_rating(payload["bullets"]) if "bullets" in payload else None
     rows = [{"name": name, "weight": weight,
              "rating": None if ratings[name] is None else round(ratings[name], 2),

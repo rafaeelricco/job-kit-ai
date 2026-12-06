@@ -66,79 +66,26 @@ mask a missing, damaged, or misplaced role header, bullet, or other block.
 Missing, reordered, duplicated-when-a-distinct-occurrence-is-required, or
 damaged expected content is `FAIL`.
 
-## Matching rules
+## Matching and verdicts
 
-For block bodies, compare NFC-normalized text with whitespace runs and line
-breaks folded to one space, plus matching quote and dash variants. Ordinary
-whitespace folding can pass when the normalized body matches; it must never
-join arbitrary separated words. A source-grounded discretionary line-break
-hyphen may be ignored when a word is split at a line break; a real source
-hyphen remains required. Known Unicode ligatures U+FB00 through U+FB06
-(`ﬀ`, `ﬁ`, `ﬂ`, `ﬃ`, `ﬄ`, `ﬅ`, `ﬆ`) may be expanded for body comparison with a
-ligature warning. Record normalization-dependent body matches in diagnostics.
-
-Terms use literal case-folded matching with exact technical punctuation and
-word boundaries. `C++` and `C#` cannot satisfy `C`; `R&D` cannot satisfy `R`.
-Exact terms allow NFC and ordinary whitespace wrapping, but never ligature
-expansion, dehyphenation, or joining/splitting words to establish a hit.
-Broken-spacing diagnostics may locate a relaxed match, but it never counts as
-recovered content or an exact-term hit.
-
-Control characters other than tab, LF, CR, and form feed in extracted PDF text
-make that completed mode `FAIL`; they are never silently removed. The same
-invalid controls in the expected JSON are an input `ERROR`. Unicode
-replacement characters, private-use characters, and explicit ligatures are
-warnings unless they cause expected content to be missing or damaged. Every
-warning remains in diagnostics. A warning does not turn a complete successful
-check into `FAIL`; missing content does.
-
-## Verdicts and exit status
-
-Each mode checks all ordered blocks and all terms. A mode is `PASS` only when
-all its blocks and terms match. The aggregate is `ERROR` when either mode
-cannot complete due to input, file, encoding, Poppler, tool, or timeout
-failure; otherwise `FAIL` when a completed mode fails, and `PASS` only when
-both modes pass. Exit status is `0` for `PASS`, `1` for `FAIL`, and `2` for
-`ERROR`.
+`evaluate_pdf.py` owns matching; `test_evaluate_pdf.py` and `test_check_parse.py`
+(quote and dash folds) pin each rule:
+NFC and whitespace folding, quote and dash variants, source-grounded
+hyphenation, ligature warnings, exact-term word boundaries (`C++` never
+satisfies `C`), control characters, and the two-mode verdict. Exit status is
+`0` for `PASS`, `1` for `FAIL`, and `2` for `ERROR`; `PASS` needs both modes to
+pass. Two rules matter when you build the manifest: an exact term never matches
+through a ligature, dehyphenation, or joined words, so select the term as the
+page prints it; and a Summary hit never stands in for another block.
 
 ## Output JSON
 
-Write one JSON object to stdout and no prose. Its shape is:
-
-```json
-{
-  "schema_version": 1,
-  "verdict": "PASS",
-  "pdf_sha256": "lowercase hexadecimal SHA-256",
-  "expected": {
-    "schema_version": 1,
-    "blocks": [{ "id": "summary", "parts": ["..."] }],
-    "terms": []
-  },
-  "tool": { "name": "pdftotext", "version": "string or null" },
-  "modes": {
-    "default": {
-      "verdict": "PASS",
-      "blocks": { "recovered": 1, "total": 1 },
-      "terms": { "matched": 0, "total": 0 },
-      "issues": []
-    },
-    "layout": {
-      "verdict": "PASS",
-      "blocks": { "recovered": 1, "total": 1 },
-      "terms": { "matched": 0, "total": 0 },
-      "issues": []
-    }
-  },
-  "issues": []
-}
-```
-
-The top-level `expected` is the complete validated manifest, not a shortened
-summary. `tool.name` is always `pdftotext`; `tool.version` is the detected
-version string or `null` when it cannot be read. Each mode has its own verdict,
-block counts, term counts, and issue list. An issue has `severity`, `code`, and
-`message`, and may include `block_id`, `term`, `page`, and `excerpt` when
-applicable. Aggregate issues identify their `mode`; a mode-local issue does
-not need a duplicate aggregate copy. Include page and excerpt diagnostics when
-the location is available. Keep warnings in `issues` even with `PASS`.
+One JSON object on stdout, no prose. The run reads `verdict`, `pdf_sha256`
+(lowercase hex SHA-256 of the PDF), `modes.default` and `modes.layout` (each
+with `verdict`, `blocks.recovered`/`blocks.total`, `terms.matched`/`terms.total`,
+and `issues`), and the top-level `issues`. An issue has `severity`, `code`, and
+`message`, plus `block_id`, `term`, `page`, and `excerpt` when known; a
+top-level copy of a mode's issue names its `mode`. `tool.version` is `null`
+when it cannot be read. Warnings
+stay in `issues` even on `PASS`. `test_evaluate_pdf.py` pins the full shape,
+including the echoed `expected` manifest and `tool`.
