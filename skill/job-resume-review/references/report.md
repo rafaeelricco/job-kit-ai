@@ -44,52 +44,48 @@ location in recovery notes and findings.
    Call (advance / unsure / not advance); For; Against; Hesitations (up to
    three, each with location and resolving question); plus factual-
    consistency findings. Keep each line short.
-8. Do next: select actions by materiality first, then present up to three,
-   prioritizing accuracy, target clarity, and visible evidence. An action
-   needs a specific, evidence-backed reader-facing problem: a factual defect,
-   material ambiguity, or target-relevant proof that is missing or obscured.
-   Consider the full current passage and nearby visible evidence before
-   deciding that a problem exists. Actions may address any CV region and
-   stand independently of ratings or a supplied posting.
-   For each, give the location and use the labels Current, Proposed,
-   Rationale, and Sources. Mark missing current content explicitly for
-   insertions. Give a supported proposal and explain its reader-facing benefit. Prefer structural arrangements when they solve the
-   problem better than forced rewrites. Keep source/current quotations verbatim
-   and separate from proposed wording. Identify private facts that are absent
-   from the CV; preserve attribution, scope, and source restrictions. When
-   combining facts, preserve their sourced relationships without inventing
-   a link between components. Use Proposed only for wording ready to paste from cited
-   facts. Verify source locators: use zero-based array indexes, or an
-   unambiguous ordinal and exact quotation. Put claims needing confirmation
-   in a separate Question, including relationships that would otherwise
-   appear in a conditional draft. Uncertainty blocks only the affected claim:
-   propose the supported part rather than withholding a useful safe rewrite.
-   Explain how each proposal resolves its identified problem. Unused source
-   facts, optional detail, non-deducting observations, or a possible rating
-   increase alone do not establish a problem. A missing number alone is not
-   an editing task when the contribution and useful outcome are already
-   clear; explain a concrete value or target-fit ambiguity before requesting
-   quantified scope or impact. When current content already
-   makes positioning, contribution, outcome, and scope clear, explicitly
-   recommend retaining it; give zero actions if none passes this gate.
-   Keep optional interview questions in Recruiter read rather than turning
-   them into CV-editing tasks. If no action passes, Do next contains exactly
-   one sentence recommending retention of the current CV. Add no bullets,
-   optional edits, conditional follow-ups, or future-tailoring suggestions
-   to that section. Three is a ceiling, never a quota.
-   Use factual text rather than placeholders in candidate wording. Each action names
-   who acts: edit the base CV; `/job-stories add` when useful contribution or
-   outcome needs evidence; `/job-resume-refine` for posting-specific Summary or
-   Skills coverage; the LaTeX source or template for parsing defects; the
-   LinkedIn profile when it disagrees with the CV. Recommend actions without
-   performing them. Parent reviewer authors proposed wording; shared
-   diagnostics remain trusted sources and actions.
+8. Do next: up to three actions, chosen by materiality, then accuracy, target
+   clarity, and visible evidence. Three is a ceiling, never a quota.
+   - Gate: an action needs a specific, evidence-backed, reader-facing problem:
+     a factual defect, material ambiguity, or target-relevant proof that is
+     missing or obscured, judged against the full passage and nearby visible
+     evidence. It may address any CV region, independent of ratings or a
+     posting. Unused facts, optional detail, non-deducting observations, or a
+     possible rating gain are not problems. Nor is a missing number when the
+     contribution and useful outcome are already clear: name a concrete value
+     or target-fit ambiguity before asking for quantified scope or impact.
+   - Shape: location, then Current, Proposed, Rationale, Sources. Mark missing
+     current content for insertions. Keep source and current quotations verbatim
+     and separate from proposed wording. Proposed is paste-ready factual text from
+     cited facts, never placeholders; prefer a structural rearrangement when it
+     solves the problem better than a forced rewrite. Rationale says how the
+     proposal resolves the problem and what the reader gains.
+   - Facts: name private facts absent from the CV and keep their attribution,
+     scope, and source restrictions. Combining facts keeps their sourced
+     relationships and invents no link between them. Verify source locators:
+     a zero-based array index, or an unambiguous ordinal and exact quotation.
+     A claim or relationship that needs confirmation goes in a separate
+     Question; uncertainty blocks only that claim, so still propose the
+     supported part.
+   - Retention: when the current content already makes positioning,
+     contribution, outcome, and scope clear, recommend keeping it. If no action
+     passes the gate, Do next is exactly one sentence recommending retention of
+     the current CV: no bullets, optional edits, conditional follow-ups, or
+     future-tailoring ideas. Optional interview questions belong in Recruiter
+     read, not here.
+   - Who acts: each action names one: edit the base CV; `/job-stories add` when contribution or outcome
+     needs evidence; `/job-resume-refine` for posting-specific Summary or Skills
+     coverage; the LaTeX source or template for parsing defects; the LinkedIn
+     profile when it disagrees with the CV. Recommend actions without performing
+     them. The parent reviewer authors proposed wording; shared diagnostics
+     remain trusted sources and actions.
 
 On request only, after item 8:
 
 - Career positioning: advertised versus supported level, evidence and
   uncertainty, supported role directions and company/industry contexts,
-  and gaps relative to the target or supplied ambition.
+  and gaps relative to the target or supplied ambition, as
+  `./references/rubric.md` defines.
 - Recruiter search visibility: the illustrative query and the table
   `| Surface | Term | Evidence | Finding |`.
   Keep CV and public-page findings separate and state snapshot/access limits.

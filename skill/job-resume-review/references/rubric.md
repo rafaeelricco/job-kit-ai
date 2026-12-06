@@ -69,24 +69,21 @@ accomplishments or a round figure with no stated basis.
 A technical reader should be able to connect the stated outcome to what the
 candidate designed, implemented, integrated, evaluated, or operated. Explicit,
 supported contribution matters even when a bullet rates 3 or 4.
-Assess delivery, including publication, separately from usage in internal
-testing, a customer pilot, or production, and from measured impact.
-An accurate release milestone can still need an observed-use qualifier.
-When the CV states release only and supplied facts limit usage to testing or
-a pilot, propose both the supported release/timing and that usage limit to
-resolve adoption ambiguity. Retain the wording when both are already clear.
-Throughout the report, distinguish a stage stated in the supplied CV from
-one inferred by the reviewer. An explicit CV stage is review evidence:
-retain it as a CV claim unless supplied facts contradict it. Missing private
-corroboration alone does not make that stated stage a defect or an unknown.
-When no source states the stage, usage, traffic, load or performance
-measurements and delivery milestones do not establish it. Keep the supported
-measurement or capability without adding a stage. This applies to stage
-adjectives in praise as well as direct claims. Ask about an unstated stage
-only when it materially affects the assessment.
-Coexisting milestones can all be accurate. Treat unstated usage as a
-clarification opportunity, and call a claim contradictory only when source
-evidence refutes what it actually says.
+Delivery (including publication), usage (internal testing, a customer pilot,
+production), and measured impact are separate stages; coexisting milestones can
+all be accurate, and an accurate release milestone can still need an
+observed-use qualifier. Throughout the report, distinguish a stage stated in
+the CV from one the reviewer inferred. A stage the CV states is a CV claim: keep it unless supplied
+facts contradict it; missing private corroboration alone does not make it a
+defect or an unknown. A stage no source states is never inferred from usage,
+traffic, load, performance measurements, or delivery milestones, in praise or in
+claims, because that invents usage the candidate never asserted; keep the
+supported measurement or capability without a stage. When the CV states release
+only and supplied facts limit usage to testing or a pilot, propose both the
+supported release/timing and that usage limit; retain the wording when both are
+already clear. Treat unstated usage as a clarification opportunity; ask about
+an unstated stage only when it materially affects the assessment. Call a claim contradictory only when source evidence refutes what it
+actually says.
 
 ## Skills and relevance
 
@@ -129,8 +126,9 @@ reported without a deduction:
 ## Writing
 
 List every misspelling or wrong word as an observed defect at the top of
-the fixes, after any blocking defects; two or more cap Writing at 2. `job-humanize/scripts/detect.py`
-hits, and most bullets sharing one sentence shape, are AI-writing risks:
+the fixes, after any blocking defects, and pass the count to
+`./scripts/review_score.py` as `misspellings` (two or more cap Writing at 2).
+`job-humanize/scripts/detect.py` hits, and most bullets sharing one sentence shape, are AI-writing risks:
 recruiters report them, but no field study yet links them to callbacks.
 Together they lower Writing by at most one point.
 
@@ -159,8 +157,10 @@ A blocking defect makes the document unusable to a parser or a reader:
 - no email or phone number in the document body, including contact
   details that appear only in a page header or footer.
 
-List each first in the fixes and pass it to `./scripts/review_score.py` as
-`blocking`; the overall score is then capped at 40.
+List each first in the fixes. Pass `./scripts/scan_cv.py` output to
+`./scripts/review_score.py` as `scan` (its `blocking` issues count), and each
+defect seen only on inspection, such as out-of-order headers, as `blocking`;
+the overall score is then capped at 40.
 
 ## Score
 
@@ -171,7 +171,9 @@ Pass the ratings to `./scripts/review_score.py` as one JSON object on stdin:
 - `bullets`: one `{"id": "E1.B1", "rating": 0-4, "recent": true}` per
   bullet, with `recent` true in the two most recent roles; `[]` when the CV
   has none;
-- `blocking`: one short string per blocking defect;
+- `blocking`: one short string per blocking defect the scan did not report;
+- `scan`: the `./scripts/scan_cv.py` output, for PDF and DOCX;
+- `misspellings`: the count of misspellings and wrong words;
 - `requirements`, with a posting: one `{"id": "R1", "kind": "must", "credit": 1}`
   per matrix row, `kind` being `must`, `preference`, or `unclassified` and
   `credit` 0, 0.5, or 1.
@@ -214,6 +216,20 @@ the LinkedIn profile when supplied. Give:
 Run this diagnostic and Recruiter search visibility only when the user asks
 for them. Both are qualitative and outside score arithmetic.
 
+Give the reading a senior recruiter would give, direct and without generic
+praise. Open with an honest diagnosis of why the search is probably not
+producing results, each reason tied to a CV location or supplied context,
+and say which reasons the CV cannot settle. Place the realistic level in market context:
+the company types and sizes where the candidate is most competitive today. Name concrete
+titles to search for within each direction. When the user names a target
+role above the current level (for example Director or VP), state what is
+missing to reach it. Immediate
+actions cover repositioning the CV and LinkedIn profile and how the search is
+run. Leave out compensation research and multi-year plans. Screening rates or
+fit percentages from recruiter anecdotes are one person's experience, never
+thresholds to score against. Present the result as a starting point, not a
+verdict: it does not replace a conversation with someone who knows the market.
+
 Compare the level advertised by the CV with the responsibility it
 demonstrates: scope, autonomy, decision complexity, ownership, outcomes,
 and influence. Separate individual-contributor and management evidence.
@@ -251,6 +267,12 @@ and unassessed surfaces. Cite the CV location or inspected page section.
 Recommend terminology only when the underlying work supports it; preserve
 historical titles and distinguish any functional explanation from the title.
 
+Read each surface as a sourcer running Boolean searches would: can a search
+for the role and capability terms find this profile without the candidate
+applying? On LinkedIn, check where Recruiter search matches keywords: the
+headline/profile card, About, each experience's title, description, and
+location, and Skills.
+
 Assess the CV and each supplied professional surface separately. Page
 snapshots establish only what their supplied content shows. Inaccessible
 pages remain unassessed, never absent from search or evidence of low ability.
@@ -258,3 +280,16 @@ pages remain unassessed, never absent from search or evidence of low ability.
 Show one illustrative Boolean query using relevant title alternatives and
 capabilities, then trace its terms to the evidence. Present it as a terminology
 diagnostic, not a test of indexing, ranking, or recruiter discovery.
+Build it as LinkedIn Recruiter supports: uppercase AND, OR, NOT; parentheses to
+group; quotes for exact phrases in job titles, companies, and keywords; "+" and "-" are unsupported. Filters include
+job titles, location, companies, skills, schools, industries, and spoken
+languages. Keep it specific and inclusive, built from related titles and
+essential skills rather than long exclusion lists; overlong queries degrade
+results. Stop words such as
+"and", "of", "for", "with", "after" are ignored, so "after sales" matches
+"sales": distinctive words carry the match, and exact phrase presence is not a
+complete model of search.
+Do not repeat promotional claims as fact: that portals or applications no
+longer work, that recruiters stopped reading CVs, that a profile is invisible
+unless it matches an exact syntax, or that wording produces a salary or hiring
+outcome.
