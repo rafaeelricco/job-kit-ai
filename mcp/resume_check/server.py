@@ -85,6 +85,10 @@ SCORE_INPUT = {
             "description": "One short string per blocking defect. Omit or send [] when there are none.",
             "items": {"type": "string", "minLength": 1},
         },
+        "scan": {**SCAN_OUTPUT, "description": "The scan_resume_url or scan_resume_file result, for a PDF or DOCX. "
+                                                "Each blocking-severity issue counts as a blocking defect."},
+        "misspellings": {"type": "integer", "minimum": 0,
+                         "description": "Count of misspellings and wrong words; two or more cap writing at 2."},
         "requirements": {
             "type": "array",
             "description": "Only with a job posting: one entry per deduplicated posting requirement. "

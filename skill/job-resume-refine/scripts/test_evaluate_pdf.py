@@ -174,6 +174,23 @@ class ContentTests(unittest.TestCase):
         self.assertTrue(reversed_result["issues"])
         self.assertEqual(evaluator.evaluate_text("office", manifest("o\ufb03ce", terms=["o\ufb03ce"]))["verdict"], "FAIL")
 
+    def test_every_known_ligature_expands_for_bodies_only(self):
+        pairs = [("o\ufb00er", "offer"), ("\ufb01ne", "fine"), ("\ufb02ow", "flow"), ("o\ufb03ce", "office"),
+                 ("ba\ufb04e", "baffle"), ("be\ufb05", "best"), ("be\ufb06", "best")]
+        for printed, word in pairs:
+            result = evaluator.evaluate_text("Built " + printed + " here.", manifest("Built " + word + " here."))
+            self.assertEqual(result["verdict"], "PASS", printed)
+            self.assertTrue(any(i["severity"] == "warning" for i in result["issues"]), printed)
+            self.assertEqual(evaluator.evaluate_text(printed, manifest(printed, terms=[word]))["verdict"], "FAIL", printed)
+
+    def test_a_miss_does_not_stop_the_remaining_checks(self):
+        text = TEXT.replace("SUMMARY\n", "")
+        result = evaluator.evaluate_text(text, EXPECTED)
+        self.assertEqual(result["verdict"], "FAIL")
+        self.assertEqual(result["blocks"]["total"], len(EXPECTED["blocks"]))
+        self.assertEqual(result["blocks"]["recovered"], len(EXPECTED["blocks"]) - 1)
+        self.assertEqual(result["terms"], {"matched": 3, "total": 3})
+
     def test_source_grounded_discretionary_hyphenation(self):
         expected = manifest("Built internationalization support.")
         text = "Built interna-\ntionalization support."
@@ -447,6 +464,48 @@ class PdfAndCliTests(unittest.TestCase):
             report = json.loads(result.stdout.decode("utf-8"))
             self.assertEqual(report["verdict"], "ERROR")
             self.assertIn("invalid JSON", report["issues"][0]["message"])
+
+    def test_one_mode_error_makes_the_aggregate_error(self):
+        for second in (TEXT, "missing content"):
+            with mock.patch("evaluate_pdf.extract", side_effect=[second, RuntimeError("boom")]):
+                result = evaluator.evaluate_pdf(str(self.pdf), EXPECTED)
+            self.assertEqual(result["modes"]["layout"]["verdict"], "ERROR")
+            self.assertEqual(result["verdict"], "ERROR")
+
+    def test_aggregate_issues_name_their_mode(self):
+        with mock.patch("evaluate_pdf.extract", return_value="missing content"):
+            result = evaluator.evaluate_pdf(str(self.pdf), EXPECTED)
+        copied = [i for i in result["issues"] if i["code"] not in ("mode_disagreement", "mode_diagnostic_difference")]
+        self.assertTrue(copied)
+        self.assertTrue(all(i["mode"] in ("default", "layout") for i in copied))
+
+    def test_unreadable_tool_version_is_null(self):
+        self.version.stop()
+        with mock.patch("evaluate_pdf.subprocess.run", side_effect=FileNotFoundError), \
+                mock.patch("evaluate_pdf.extract", return_value=TEXT):
+            result = evaluator.evaluate_pdf(str(self.pdf), EXPECTED)
+        self.version.start()
+        self.assertIsNone(result["tool"]["version"])
+        self.assertEqual(result["verdict"], "PASS")
+
+    def test_output_shape_is_the_contract_shape(self):
+        with mock.patch("evaluate_pdf.extract", return_value=TEXT):
+            result = evaluator.evaluate_pdf(str(self.pdf), EXPECTED)
+        self.assertEqual(set(result), {"schema_version", "verdict", "pdf_sha256", "expected",
+                                       "tool", "modes", "issues"})
+        self.assertEqual(result["schema_version"], 1)
+        self.assertEqual(result["tool"]["name"], "pdftotext")
+        self.assertIn("version", result["tool"])
+        for mode in result["modes"].values():
+            self.assertEqual(set(mode), {"verdict", "blocks", "terms", "issues"})
+            self.assertEqual(set(mode["blocks"]), {"recovered", "total"})
+            self.assertEqual(set(mode["terms"]), {"matched", "total"})
+        with mock.patch("evaluate_pdf.extract", return_value="missing content"):
+            failed = evaluator.evaluate_pdf(str(self.pdf), EXPECTED)
+        issues = [i for m in failed["modes"].values() for i in m["issues"]] + failed["issues"]
+        self.assertTrue(issues)
+        for issue in issues:
+            self.assertTrue({"severity", "code", "message"} <= set(issue))
 
     def test_cli_exit_codes_and_json(self):
         for text, wanted in [(TEXT, 0), ("missing content", 1)]:

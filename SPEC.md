@@ -102,7 +102,8 @@ first; requirements below refer to them by ID.
 ### FR-3 `score_resume_review`
 
 - [x] FR-3.1 **(R1)** The input schema is the `review_score.py` stdin
-      contract: optional `criteria`, `bullets`, `blocking` and `requirements`.
+      contract: optional `criteria`, `bullets`, `blocking`, `scan`,
+      `misspellings` and `requirements`.
 - [x] FR-3.2 **(R1)** For any valid payload, the result equals
       `review_score.score(payload)`.
 - [x] FR-3.3 **(R1)** An empty payload returns `score: null`, `coverage: 0`

@@ -33,18 +33,18 @@ List only permitted surfaces and verification repairs. A variant swap or an
 in-role move is reported under its own row; a dropped, reworded, or added
 bullet, or a moved role, is forbidden and never appears.
 
-| change                 | what                                   | why                                                                                            |
-| ---------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Headline               | `{before}` → `{after}`                 | posting title matches `positions` slug `{entry}`                                               |
-| Bullet variant         | `{company}` · `{replaces}`             | variant prints `{required terms}`                                                              |
-| Bullet variant skipped | `{company}` · `{replaces}`             | matched {0\|n} bullets / role unmapped / `never_say` / unverified number / fit revert          |
-| Bullet order           | `{company}` · `{moved bullet opening}` | prints required term `{term}`                                                                  |
-| Skills                 | `{term}` in/out/exact spelling         | supported requirement / ad-silent fit removal / supported alias                                |
-| Summary                | sentence `1` or `3`                    | supported requirement, career duration, or recent Fact proof                                   |
-| Technologies           | `{company}` · `{term}`                 | role-specific `skills-by-company` or matching Fact evidence                                    |
-| title/date display     | `{company}` · `{before}` → `{after}`   | truthful source-grounded expansion preserving seniority, progression, endpoints, and precision |
-| extraction repair      | `{surface}` · `{diagnostic code}`      | demonstrated final-PDF extraction failure; source and visual checks rerun                      |
-| baseline issue         | `{source block}`                       | preserved base conflict; cannot be edited under this contract                                  |
+| change                 | what                                   | why                                                                                                                         |
+| ---------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Headline               | `{before}` → `{after}`                 | posting title matches `positions` slug `{entry}`                                                                            |
+| Bullet variant         | `{company}` · `{replaces}`             | variant prints `{required terms}`                                                                                           |
+| Bullet variant skipped | `{company}` · `{replaces}`             | matched {0\|n} bullets / role unmapped / `never_say` / process count / unverified number / no gain / outranked / fit revert |
+| Bullet order           | `{company}` · `{moved bullet opening}` | prints required term `{term}`                                                                                               |
+| Skills                 | `{term}` in/out/exact spelling         | supported requirement / ad-silent fit removal / supported alias                                                             |
+| Summary                | sentence `1` or `3`                    | supported requirement, career duration, or recent Fact proof                                                                |
+| Technologies           | `{company}` · `{term}`                 | role-specific `skills-by-company` or matching Fact evidence                                                                 |
+| title/date display     | `{company}` · `{before}` → `{after}`   | truthful source-grounded expansion preserving seniority, progression, endpoints, and precision                              |
+| extraction repair      | `{surface}` · `{diagnostic code}`      | demonstrated final-PDF extraction failure; source and visual checks rerun                                                   |
+| baseline issue         | `{source block}`                       | preserved base conflict; cannot be edited under this contract                                                               |
 
 Empty Changes → `_(none)_`.
 
