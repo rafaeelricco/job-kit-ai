@@ -40,6 +40,15 @@ def window(date_posted: object) -> Optional[int]:
     return WINDOWS[date_posted]
 
 
+def parse_now(value: object) -> datetime:
+    """The run's ISO-8601 timestamp, the same forms `collect.py` takes (`Z`, an offset, fractional seconds), in UTC."""
+    try:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("now must be an ISO-8601 timestamp")
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 def slug(text: str) -> str:
     """Dossier filename slug (schema-dossier "Filename"): lowercased, non-alphanumeric runs → `-`, trimmed."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
@@ -70,10 +79,7 @@ def run(payload: object) -> dict:
     excludes = payload.get("exclude_companies") or []
     if not isinstance(excludes, list) or not all(isinstance(e, str) for e in excludes):
         raise ValueError("exclude_companies must be an array of strings")
-    try:
-        now = datetime.strptime(str(payload.get("now")), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except ValueError:
-        raise ValueError("now must be YYYY-MM-DDTHH:MM:SSZ")
+    now = parse_now(payload.get("now"))
     excluded = {slug(e) for e in excludes if slug(e)}
     rows = []
     for row in payload["rows"]:
