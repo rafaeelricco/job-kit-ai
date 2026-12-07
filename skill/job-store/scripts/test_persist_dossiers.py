@@ -346,6 +346,15 @@ Remote, anywhere in Canada.
         self.assertEqual(self.text("a.md"), EXISTING)
         self.assertIn('url: "{0}"'.format(OTHER_URL), self.text("b.md"))
 
+    def test_posting_file_path_with_nul_stops_only_that_row(self):
+        bad = live(posting_file="/tmp/x\x00y")
+        del bad["posting"]
+        result = self.run_rows([bad, live(url=OTHER_URL, title="Data Engineer")])
+        self.assertEqual(result["rows"][0]["outcome"], "stopped")
+        self.assertTrue(result["rows"][0]["reason"].startswith("posting_file: unreadable"))
+        self.assertEqual(result["rows"][1]["outcome"], "created")
+        self.assertEqual([name for name in os.listdir(self.jobs) if name.endswith(".lock")], [])
+
     def test_held_lock_stops_the_row(self):
         lock = os.path.join(self.jobs, lock_name(URL))
         os.makedirs(lock)

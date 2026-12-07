@@ -281,7 +281,7 @@ def posting_text(row: dict) -> str:
         raise Stop("posting_file: not an absolute path")
     try:
         return read_text(path)
-    except (OSError, UnicodeDecodeError) as error:
+    except (OSError, ValueError) as error:  # ValueError: an undecodable file, or a NUL in the path
         raise Stop("posting_file: unreadable: {0}".format(error))
 
 
