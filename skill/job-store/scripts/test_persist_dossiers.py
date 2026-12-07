@@ -338,6 +338,20 @@ Remote, anywhere in Canada.
         self.assertIn('url: "{0}"'.format(OTHER_URL), self.text("a.md"))
         self.assertNotIn(URL, self.text("a.md"))
 
+    def test_folded_unkept_row_in_an_ordinary_search_moves_only_the_url(self):
+        self.put("a.md", EXISTING)
+        result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"})
+        self.assertEqual(result, {"url": OTHER_URL, "outcome": "touched", "path": "scout/jobs/a.md", "reopened": False})
+        self.assertEqual(self.text("a.md"), EXISTING.replace(URL, OTHER_URL))
+        self.assertEqual(validate(self.text("a.md")), [])
+
+    def test_folded_unkept_row_with_both_dossiers_in_an_ordinary_search_is_skipped(self):
+        self.put("a.md", EXISTING)
+        self.put("b.md", EXISTING.replace(URL, OTHER_URL))
+        result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"})
+        self.assertEqual(result, {"url": OTHER_URL, "outcome": "skipped", "reason": "not in persist set"})
+        self.assertEqual(self.text("a.md"), EXISTING)
+
     def test_folded_unkept_row_with_both_dossiers_touches_only_the_landed_one(self):
         self.put("a.md", EXISTING)
         self.put("b.md", EXISTING.replace(URL, OTHER_URL))

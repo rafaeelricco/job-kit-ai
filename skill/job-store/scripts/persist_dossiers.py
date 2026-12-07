@@ -420,11 +420,11 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
         if mine and prior:
             result["fold_pair"] = "scout/jobs/" + prior["name"]
         return result
-    if not refresh and not reopened:
-        return skipped("not in persist set")
-    values = {"last_seen": today}
+    values = {"last_seen": today} if refresh or reopened else {}
     if mine is None:  # found through `folded_from`: the dossier moves to the landed URL, body kept
         values["url"] = quoted(row["url"])
+    if not values:
+        return skipped("not in persist set")
     name = commit(lock, token, "".join(restamped(head, values) + tail), jobs, found["name"], "")
     return {"outcome": "touched", "path": "scout/jobs/" + name, "reopened": reopened}
 
