@@ -1,0 +1,12 @@
+{
+  "script": "skill/job-store/scripts/persist_dossiers.py",
+  "argv": [],
+  "stdin": {
+    "root": "relative/path",
+    "rows": []
+  },
+  "exit": 1,
+  "stdout": {
+    "persist_error": "root must be an absolute path to an existing directory"
+  }
+}

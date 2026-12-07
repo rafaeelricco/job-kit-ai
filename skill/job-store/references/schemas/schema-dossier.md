@@ -77,12 +77,12 @@ A JD still truncated after expansion is `status=uncertain` at extract and persis
 
 Conclusions scout draws from the posting and the profile, stored in frontmatter because queue clauses read them deterministically. Nothing else is stored beside the posting: the apply link is in `## Posting`, and the job-match score is run-local — scout uses it to decide persist and never writes it. Every consumer reads them off the frontmatter and never recomputes.
 
-| key                    | value                                                                                                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eligibility`          | `confirmed` \| `incompatible` \| `unknown`, gate-derived once (`job-scout/references/flows/flow-gate.md`); absent reads as `unknown`                            |
-| `eligibility_evidence` | the one hire-from sentence `eligibility` was derived from, quoted verbatim from `## Posting` and collapsed to one line; `—` when none is printed                |
-| `salary`               | the printed pay phrase, verbatim; `—` when none is printed. Keep printed `salary` as an application fact; queue clause 7 feeds it to `job-store/scripts/pay.py` |
-| `incomplete`           | `true` only: the body is a `job-apply` stub, not a full `## Posting`. Absent = complete                                                                         |
+| key                    | value                                                                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eligibility`          | `confirmed` \| `incompatible` \| `unknown`, gate-derived once (`job-scout/references/flows/flow-gate.md`); absent reads as `unknown`                                                                                                  |
+| `eligibility_evidence` | the one hire-from sentence `eligibility` was derived from, quoted verbatim from `## Posting` and collapsed to one line; `—` when none is printed. `job-store/scripts/persist_dossiers.py` refuses a value that is not in `## Posting` |
+| `salary`               | the printed pay phrase, verbatim; `—` when none is printed. Keep printed `salary` as an application fact; queue clause 7 feeds it to `job-store/scripts/pay.py`                                                                       |
+| `incomplete`           | `true` only: the body is a `job-apply` stub, not a full `## Posting`. Absent = complete                                                                                                                                               |
 
 A dossier `job-apply` created carries no gate keys; a consumer reads absent `eligibility` as `unknown`. `ats` is not stored: readers derive it from `url` per "ATS family".
 
@@ -124,7 +124,7 @@ Opening `---` through the ownership marker = scout-owned, rewritten each run. Be
 | Same normalized `url` exists                                                               | Rewrite scout-owned body; bump `last_seen`; keep `first_seen` **and the existing filename**                                                                                    |
 | `status:` already set                                                                      | Never touch it — not even back to `new`                                                                                                                                        |
 | Ownership marker / log tail                                                                | Append below the marker; never rewrite or reorder existing log/application lines                                                                                               |
-| Row now `dead`                                                                             | Append a log line; set no status; leave the body                                                                                                                               |
+| Row now `dead`                                                                             | Append a log line unless the latest posting-state line is already a closure; set no status; leave the body                                                                     |
 | Row now `eligibility: incompatible`                                                        | Existing file: rewrite the scout-owned body so the row reads `incompatible`; set no status. No file: create nothing                                                            |
 | Row `live` again after dead                                                                | Append a reopen log line; set no status; rewrite the body as normal                                                                                                            |
 | Row's URL folded at extract from `A` to `B` (`job-scout/references/flows/flow-extract.md`) | Dossier for `A` and none for `B` → rewrite that dossier with `url: B`; keep filename, `first_seen`, `status:`, and log. Both exist → update `B` only; name the pair under Gaps |
@@ -134,6 +134,7 @@ Opening `---` through the ownership marker = scout-owned, rewritten each run. Be
 
 Closure is a log event, not a field. Append reopen whenever a URL whose latest
 posting-state line from any permitted writer (`job-scout` | `job-prep` |
-`job-apply`) was a closure is extracted live again.
+`job-apply`) was a closure is extracted live again; a row outside the persist
+set gets the reopen line and a `last_seen` bump, and keeps its body.
 
 For every create or update, obey `./references/contracts/contract-persistence.md`.

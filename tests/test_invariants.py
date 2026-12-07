@@ -23,6 +23,7 @@ scaffold_guidance = harness.load(harness.MATCH / "scaffold_guidance.py")
 validate_guidance = harness.load(harness.MATCH / "validate_guidance.py")
 normalize_url = harness.load(harness.STORE / "normalize_url.py")
 validate_dossier = harness.load(harness.STORE / "validate_dossier.py")
+persist_dossiers = harness.load(harness.STORE / "persist_dossiers.py")
 FLOW_READ: Path = harness.SKILL / "job-store" / "references" / "flows" / "flow-read.md"
 
 DECK: Path = (
@@ -44,6 +45,12 @@ FLOW_SEARCH: Path = (
 )
 FLOW_EXTRACT: Path = (
     harness.SKILL / "job-scout" / "references" / "flows" / "flow-extract.md"
+)
+FLOW_PERSIST: Path = (
+    harness.SKILL / "job-scout" / "references" / "flows" / "flow-persist.md"
+)
+CONTRACT_PERSISTENCE: Path = (
+    harness.SKILL / "job-store" / "references" / "contracts" / "contract-persistence.md"
 )
 FLOW_RANK: Path = harness.SKILL / "job-scout" / "references" / "flows" / "flow-rank.md"
 FLOW_MATCH_GATE: Path = (
@@ -499,11 +506,9 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("scout writes two events, both posting state", schema)
         self.assertNotIn("| equivalent", schema)
         self.assertNotIn("| first persist", schema)
-        scout = instruction_text(
-            harness.SKILL / "job-scout" / "references" / "flows" / "flow-persist.md"
-        )
+        scout = instruction_text(FLOW_PERSIST)
         self.assertIn("do not merge", scout)
-        self.assertIn("name the pair under gaps as `equivalent of scout/jobs/{other}`", scout)
+        self.assertIn("gaps `equivalent of scout/jobs/{other}`", scout)
         self.assertIn("write no log line for it", scout)
         queue = instruction_text(
             harness.SKILL / "job-store" / "references" / "flows" / "flow-queue.md"
@@ -513,6 +518,28 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("`applied`, `interview`, or `offer`", queue)
         self.assertIn("`pay below min per scout/jobs/{filename}: {pay_usd_year}`", queue)
         self.assertIn("clauses 1, 2, 4, 6, and 7 have none", queue)
+
+    def test_dossier_write_is_the_shipped_script(self):
+        persist = instruction_text(FLOW_PERSIST)
+        self.assertIn("run `job-store/scripts/persist_dossiers.py` once", persist)
+        self.assertIn("never write, rename, or lock a dossier by hand", persist)
+        self.assertIn("never by editing text to pass", persist)
+        self.assertIn("`eligibility` as `./scripts/gate_rules.py` returned it", persist)
+        self.assertIn("`touched` → gaps names the row", persist)
+        # The write mechanics live in the script and the store law, not in the flow.
+        for mechanic in ("neutralized", "ownership marker", "hard-link", "`-2`"):
+            self.assertNotIn(mechanic, persist)
+        contract = instruction_text(CONTRACT_PERSISTENCE)
+        self.assertIn("`job-store/scripts/persist_dossiers.py`, which performs steps 1–7", contract)
+        self.assertIn("a lock ≤15 minutes old retries at most 5 times/~10 seconds", contract)
+        self.assertEqual(persist_dossiers.LOCK_FRESH_SECONDS, 15 * 60)
+        self.assertEqual(persist_dossiers.LOCK_RETRIES, 5)
+        self.assertEqual(persist_dossiers.LOCK_RETRIES * persist_dossiers.LOCK_WAIT_SECONDS, 10)
+        self.assertIs(persist_dossiers.MARKER, validate_dossier.MARKER)
+        schema = instruction_text(SCHEMA_DOSSIER)
+        self.assertIn("unless the latest posting-state line is already a closure", schema)
+        self.assertIn("`job-store/scripts/persist_dossiers.py` refuses a value that is not in `## posting`", schema)
+        self.assertIn("gets the reopen line and a `last_seen` bump, and keeps its body", schema)
 
     def test_zero_keep_runs_are_a_named_defect(self):
         search = instruction_text(FLOW_SEARCH)
