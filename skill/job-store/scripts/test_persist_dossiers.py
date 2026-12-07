@@ -322,10 +322,29 @@ Remote, anywhere in Canada.
         self.assertEqual(result["outcome"], "created")
         self.assertEqual(self.sleeps, [])
 
-    def test_folded_refresh_row_out_of_the_set_still_bumps(self):
+    def test_folded_refresh_row_out_of_the_set_moves_the_url_and_keeps_the_body(self):
         self.put("a.md", EXISTING)
         result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"}, refresh=True)
         self.assertEqual((result["outcome"], result["path"]), ("touched", "scout/jobs/a.md"))
+        moved = EXISTING.replace(URL, OTHER_URL).replace("last_seen: 2026-11-02", "last_seen: 2026-12-06")
+        self.assertEqual(self.text("a.md"), moved)
+        self.assertEqual(validate(self.text("a.md")), [])
+
+    def test_folded_unkept_row_that_reopens_moves_the_url(self):
+        closed = EXISTING + "- 2026-11-04 · posting dead: gone — job-scout\n"
+        self.put("a.md", closed)
+        result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"})
+        self.assertEqual((result["outcome"], result["reopened"]), ("touched", True))
+        self.assertIn('url: "{0}"'.format(OTHER_URL), self.text("a.md"))
+        self.assertNotIn(URL, self.text("a.md"))
+
+    def test_folded_unkept_row_with_both_dossiers_touches_only_the_landed_one(self):
+        self.put("a.md", EXISTING)
+        self.put("b.md", EXISTING.replace(URL, OTHER_URL))
+        result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"}, refresh=True)
+        self.assertEqual((result["outcome"], result["path"]), ("touched", "scout/jobs/b.md"))
+        self.assertEqual(self.text("a.md"), EXISTING)
+        self.assertIn('url: "{0}"'.format(OTHER_URL), self.text("b.md"))
 
     def test_held_lock_stops_the_row(self):
         lock = os.path.join(self.jobs, lock_name(URL))

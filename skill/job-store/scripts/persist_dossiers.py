@@ -326,14 +326,16 @@ def scout_region(row: dict, status: str, first_seen: str, today: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def seen_today(head: List[str], today: str) -> List[str]:
-    """The stored lines above the marker with only frontmatter `last_seen` moved to today."""
+def restamped(head: List[str], values: Dict[str, str]) -> List[str]:
+    """The stored lines above the marker with only the named frontmatter keys given new values."""
     fences = [index for index, line in enumerate(head) if line.rstrip("\r\n") == "---"]
     end = fences[1] if len(fences) > 1 else 0
-    return [
-        "last_seen: " + today + "\n" if index < end and line.startswith("last_seen: ") else line
-        for index, line in enumerate(head)
-    ]
+
+    def stamp(line: str) -> str:
+        key = line.split(": ", 1)[0]
+        return "{0}: {1}\n".format(key, values[key]) if key in values and line.startswith(key + ": ") else line
+
+    return [stamp(line) if index < end else line for index, line in enumerate(head)]
 
 
 def commit(lock: str, token: str, text: str, jobs: str, final: Optional[str], base: str) -> str:
@@ -420,7 +422,10 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
         return result
     if not refresh and not reopened:
         return skipped("not in persist set")
-    name = commit(lock, token, "".join(seen_today(head, today) + tail), jobs, found["name"], "")
+    values = {"last_seen": today}
+    if mine is None:  # found through `folded_from`: the dossier moves to the landed URL, body kept
+        values["url"] = quoted(row["url"])
+    name = commit(lock, token, "".join(restamped(head, values) + tail), jobs, found["name"], "")
     return {"outcome": "touched", "path": "scout/jobs/" + name, "reopened": reopened}
 
 
