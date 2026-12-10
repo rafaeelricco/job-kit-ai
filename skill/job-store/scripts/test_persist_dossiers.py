@@ -74,7 +74,7 @@ incomplete: true
 
 def live(**changes: object) -> dict:
     row = {
-        "url": URL, "company": "Acme Corp", "title": "Software Engineer", "status": "live", "kept": True,
+        "url": URL, "company": "Acme Corp", "title": "Software Engineer", "status": "live", "level": "medium",
         "posting": POSTING, "eligibility": "confirmed", "eligibility_evidence": "Remote, anywhere in Canada.",
         "salary": "—", "source": "example-boards", "channel": "ats",
     }
@@ -155,6 +155,43 @@ class FormatTests(unittest.TestCase):
 
 
 class WriteTests(StoreCase):
+    def test_each_admitted_level_creates_and_updates_without_storing_level(self):
+        for level in ("perfect_fit", "strong", "medium"):
+            with self.subTest(level=level):
+                row = live(level=level, url=URL + "/" + level)
+                result = self.one(row)
+                self.assertEqual(result["outcome"], "created")
+                name = os.path.basename(result["path"])
+                self.assertNotIn("\nlevel:", self.text(name))
+                row["title"] = "New title"
+                self.assertEqual(self.one(row)["outcome"], "updated")
+                self.assertIn('title: "New title"', self.text(name))
+                self.assertNotIn("\nlevel:", self.text(name))
+
+    def test_rejected_levels_skip_create_refresh_reopen_and_url_changes(self):
+        closed = EXISTING + "- 2026-11-20 · posting dead: http 404 — job-scout\n"
+        for level in ("low", "insufficient_info"):
+            with self.subTest(level=level):
+                self.put("a.md", EXISTING)
+                for row, refresh in ((live(url=OTHER_URL, level=level), False),
+                                     (live(level=level), False), (live(level=level), True)):
+                    self.assertEqual(self.one(row, refresh=refresh)["outcome"], "skipped")
+                    self.assertEqual(self.names(), ["a.md"])
+                    self.assertEqual(self.text("a.md"), EXISTING)
+                self.put("a.md", closed)
+                folded = live(url=OTHER_URL, folded_from=URL, level=level)
+                self.assertEqual(self.one(folded, refresh=True)["outcome"], "skipped")
+                self.assertEqual(self.text("a.md"), closed)
+                self.assertEqual(self.names(), ["a.md"])
+
+    def test_rejected_scores_need_no_body_and_do_not_block_admitted_rows(self):
+        rows = [{"url": URL + "/" + level, "status": "live", "eligibility": "unknown", "level": level}
+                for level in ("low", "insufficient_info")]
+        result = self.run_rows([rows[0], live(), rows[1]])
+        self.assertEqual([row["outcome"] for row in result["rows"]], ["skipped", "created", "skipped"])
+        self.assertEqual(len(self.names()), 1)
+        self.assertIn('url: "' + URL + '"', self.text(self.names()[0]))
+
     def test_new_dossier(self):
         result = self.one(live(places=[{"label": "Canada"}], workplace_type="Remote", salary="CAD 100k – 120k"))
         name = "2026-12-06-acme-corp--software-engineer.md"
@@ -264,7 +301,8 @@ Remote, anywhere in Canada.
         self.assertTrue(text.endswith("— job-scout\n- 2026-12-06 · posting live again — job-scout\n"))
 
     def test_incompatible_rewrites_existing_and_creates_nothing(self):
-        row = live(kept=False, eligibility="incompatible")
+        row = live(eligibility="incompatible")
+        del row["level"]
         self.assertEqual(self.one(row), {"url": URL, "outcome": "skipped", "reason": "incompatible, no dossier"})
         self.assertEqual(self.names(), [])
         self.put("a.md", EXISTING)
@@ -473,6 +511,18 @@ class PayloadTests(StoreCase):
         self.assertEqual((code, result), (1, {"persist_error": "scout/jobs resolves outside Profile root"}))
         self.assertEqual(os.listdir(outside.name), [])
 
+    def test_fold_cannot_overwrite_a_rejected_match_in_the_same_batch(self):
+        self.put("a.md", EXISTING)
+        folded = live(url=OTHER_URL, folded_from=URL + "/?utm_source=x")
+        for level in ("low", "insufficient_info"):
+            rejected = live(level=level)
+            for rows in ([rejected, folded], [folded, rejected]):
+                with self.subTest(level=level, first=rows[0]["url"]):
+                    result = persist_payload({"root": self.root, "rows": rows}, TODAY)
+                    self.assertEqual(result, (1, {"persist_error": "more than one row for: " + URL}))
+                    self.assertEqual(self.names(), ["a.md"])
+                    self.assertEqual(self.text("a.md"), EXISTING)
+
     def test_bad_shapes(self):
         cases = (
             ([], "stdin must be an object"),
@@ -483,7 +533,11 @@ class PayloadTests(StoreCase):
             ({"root": self.root, "rows": [1]}, "rows[0]: must be an object"),
             ({"root": self.root, "rows": [live(score=9)]}, "rows[0]: unsupported keys: score"),
             ({"root": self.root, "rows": [live(status="uncertain")]}, "rows[0]: status must be live or dead"),
-            ({"root": self.root, "rows": [live(kept="yes")]}, "rows[0]: kept must be true or false"),
+            ({"root": self.root, "rows": [live(kept=True)]}, "rows[0]: unsupported keys: kept"),
+            ({"root": self.root, "rows": [live(), live(url=OTHER_URL, level="high")]}, "rows[1]: invalid match level"),
+            ({"root": self.root, "rows": [live(level=None)]}, "rows[0]: invalid match level"),
+            ({"root": self.root, "rows": [dead(level="low")]}, "rows[0]: dead or incompatible rows cannot have a match level"),
+            ({"root": self.root, "rows": [live(eligibility="incompatible")]}, "rows[0]: dead or incompatible rows cannot have a match level"),
             ({"root": self.root, "rows": [live(salary=5)]}, "rows[0]: salary must be a string"),
             ({"root": self.root, "rows": [live(posting_file="/x")]}, "rows[0]: give posting or posting_file, not both"),
             ({"root": self.root, "rows": [live(places=["Canada"])]},

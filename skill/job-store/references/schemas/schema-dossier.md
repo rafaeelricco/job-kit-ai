@@ -117,6 +117,13 @@ Blocks below the log from `job-apply` / `job-inbox` may carry posting-derived te
 
 ## Re-run rules
 
+Apply the admission rule in `job-scout/references/flows/flow-match-gate.md` first.
+A scored row outside the persist set skips all rules below. Never create, refresh,
+reopen or move its dossier, even when the URL changed. An unscored row cannot
+create a dossier. For an existing dossier, an unscored live row with `confirmed`
+or `unknown` eligibility keeps the body and may only update the URL on a fold,
+bump `last_seen` on refresh or record a reopen as described below.
+
 Opening `---` through the ownership marker = scout-owned, rewritten each run. Below the marker belongs to operator / `job-prep` / `job-apply` / `job-inbox`; `status:` in frontmatter to operator / `job-apply` / `job-inbox`.
 
 | On re-run                                                                                  | Do                                                                                                                                                                             |
@@ -132,9 +139,9 @@ Opening `---` through the ownership marker = scout-owned, rewritten each run. Be
 | File has `incomplete: true` and the row is `live`                                          | Treat as existing: fill `## Posting`, drop `incomplete`; keep `status:`, `first_seen`, filename, and log                                                                       |
 | File has `incomplete: true` and the row is `dead`                                          | Append the closure log line; leave body and flag                                                                                                                               |
 
-Closure is a log event, not a field. Append reopen whenever a URL whose latest
-posting-state line from any permitted writer (`job-scout` | `job-prep` |
-`job-apply`) was a closure is extracted live again; a row outside the persist
-set gets the reopen line and a `last_seen` bump, and keeps its body.
+For a live row that reaches these rules, append a reopen if the latest
+posting-state line from `job-scout`, `job-prep` or `job-apply` was a closure.
+An unscored row with `confirmed` or `unknown` eligibility
+gets the reopen line and a `last_seen` bump, and keeps its body.
 
 For every create or update, obey `./references/contracts/contract-persistence.md`.
