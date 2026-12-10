@@ -182,8 +182,8 @@ verbatim `contract-prose.md` as `CONTRACT`, and the draft as `DRAFT`. Stage
 the returned text after checking it against every `never_say` entry. If
 `job-humanize` does not resolve, stop and name it. An optional text
 field whose label contains `cover letter` is always authored under
-`contract-prose.md`; slots with no source are cut, never invented, and a
-letter of slots 2 and 7 alone is acceptable. An optional cover-letter file
+`contract-prose.md`; beats with no source are cut, never invented, and a
+letter of beats 1 and 6 alone is acceptable. An optional cover-letter file
 upload stays unfilled. Another optional prose field is authored when a `ready` or
 `needs-numbers` story `covers` the ad, else left empty; a required one is
 always authored.

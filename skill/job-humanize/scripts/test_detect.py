@@ -38,7 +38,17 @@ class Phrases(unittest.TestCase):
         self.assertIn("I hope this helps", names)
         self.assertNotIn("passionate, results-driven expert", names)
         self.assertNotIn("Signs of AI writing", names)
-        self.assertEqual(limit, 25)
+        self.assertEqual(limit, 20)
+
+    def test_sales_template_is_flagged(self):
+        text = (
+            "The combination of skills you are looking for is precisely the one I have built throughout my career. "
+            "I have worked on projects that generated real value for clients. "
+            "My background allows me to contribute beyond technical implementation, connecting engineering, "
+            "user experience, and business goals. "
+            "My proposal is simple: 15 minutes to show you how this can generate value for the company."
+        )
+        self.assertGreaterEqual(len(kinds(detect.scan(text), "phrase")), 6)
 
     def test_wrapped_phrase_inflection_and_case(self):
         for text in [
