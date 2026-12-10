@@ -10,7 +10,7 @@ Read each in order; obey it end-to-end:
 3. **Extract** every row, including its row validation. `./references/flows/flow-extract.md`
 4. **Gate** rows the seeker cannot be hired for. `./references/flows/flow-gate.md`
 5. **Match** and report; the persist set comes from `./references/flows/flow-match-gate.md`. `./references/flows/flow-rank.md`
-6. **Persist** the persist set. `./references/flows/flow-persist.md`
+6. **Persist** by passing every live and dead gate row to the writer. `./references/flows/flow-persist.md`
 
 ## Rules
 

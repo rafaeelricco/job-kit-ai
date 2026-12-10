@@ -9,12 +9,17 @@ gate, never an `uncertain` one. Per row, copied and never retyped or edited:
 - `url`, `status`, and `status_reason` as extracted; `folded_from` = the
   pre-fold URL when extract folded the row's URL.
 - `eligibility` as `./scripts/gate_rules.py` returned it.
-- `kept`: `true` only for a persist-set row (`./references/flows/flow-match-gate.md`).
-- For a `kept` row and for an `incompatible` row: `company`, `title`,
+- `level` from `./references/flows/flow-match-gate.md` after review and any
+  re-scoring, even for a scored row outside the persist set. Omit it only when
+  there is no final score, including blocked, failed, incompatible and dead rows.
+- For a persist-set row and for an `incompatible` row: `company`, `title`,
   `channel`, `salary`, and `eligibility_evidence` as extracted; `source` = the
   row's pack `id` (a `refresh` row keeps its stored `source`); and the body:
   `posting_file`, `places`, and `workplace_type` as `api_facts` gave them, else
   `posting` as the complete browser-read text.
+
+Each normalized URL may belong to only one row, whether it appears as `url`
+or `folded_from`. A conflict stops the batch before any write.
 
 The script decides create, rewrite, closure, reopen, `last_seen` bump, or
 nothing from those fields per schema-dossier "Re-run rules", and prints one

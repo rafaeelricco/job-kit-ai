@@ -10,11 +10,11 @@ One row per ``live`` or ``dead`` row that reached gate:
     url            the posting URL; normalized here
     status         "live" | "dead"
     status_reason  dead rows: the printed reason; "—" or absent reads "not printed"
-    kept           true when the row is in the persist set (default false)
+    level          final match level on scored live rows only, never stored
     eligibility    live rows: "confirmed" | "incompatible" | "unknown"
     folded_from    optional: the URL this row carried before extract folded it
 
-A row this script writes a body for (kept, or incompatible with a dossier) also
+A row this script writes a body for (admitted, or incompatible with a dossier) also
 needs ``company``, ``title``, ``channel``, ``source``, ``eligibility_evidence``,
 ``salary``, and exactly one of ``posting`` (text) or ``posting_file`` (absolute
 path), plus optional ``places`` (``[{"label": ...}]``) and ``workplace_type`` as
@@ -39,10 +39,14 @@ import shutil
 import sys
 import time
 import uuid
+from collections import Counter
 from typing import Callable, Dict, List, Optional, Tuple
 
 from normalize_url import normalize
 from validate_dossier import CHANNEL, ELIGIBILITY, MARKER, POSTING, frontmatter, validate
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-match", "scripts"))
+from models import ADMITTED, LEVELS
 
 UNKNOWN = "—"
 JOBS = ("scout", "jobs")
@@ -57,7 +61,7 @@ TEXT_KEYS = (
     "url", "company", "title", "status", "status_reason", "posting", "posting_file", "workplace_type",
     "eligibility", "eligibility_evidence", "salary", "source", "channel", "folded_from",
 )
-ROW_KEYS = TEXT_KEYS + ("kept", "places")
+ROW_KEYS = TEXT_KEYS + ("level", "places")
 
 Sleep = Callable[[float], None]
 Clock = Callable[[], float]
@@ -396,7 +400,7 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
     if row.get("eligibility") not in ELIGIBILITY:
         raise Stop("eligibility: not in " + "|".join(ELIGIBILITY))
     incompatible = row["eligibility"] == "incompatible"
-    kept = row.get("kept", False)
+    kept = "level" in row  # persist_row already skipped scores outside ADMITTED
     if found is None:
         if incompatible:
             return skipped("incompatible, no dossier")
@@ -432,6 +436,8 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
 def persist_row(jobs: str, row: dict, refresh: bool, today: str, sleep: Sleep, clock: Clock,
                 gaps: Dict[str, str]) -> dict:
     """One row's whole transaction; any failure is that row's `stopped`, never a crash."""
+    if "level" in row and row["level"] not in ADMITTED:
+        return {"url": row["url"], **skipped("not in persist set")}
     held: List[Tuple[str, str]] = []
     try:
         for url in sorted({row["url"], row.get("folded_from") or row["url"]}, key=lock_name):
@@ -467,8 +473,11 @@ def checked_row(index: int, row: object) -> dict:
             raise bad("{0} must be a string".format(key))
     if row.get("status") not in ("live", "dead"):
         raise bad("status must be live or dead")
-    if not isinstance(row.get("kept", False), bool):
-        raise bad("kept must be true or false")
+    if "level" in row:
+        if row["level"] not in LEVELS:
+            raise bad("invalid match level")
+        if row["status"] != "live" or row.get("eligibility") == "incompatible":
+            raise bad("dead or incompatible rows cannot have a match level")
     if "posting" in row and "posting_file" in row:
         raise bad("give posting or posting_file, not both")
     places = row.get("places", [])
@@ -503,8 +512,9 @@ def persist_payload(payload: object, today: str, sleep: Sleep = time.sleep,
         if not isinstance(rows, list):
             raise ValueError("rows must be an array")
         checked = [checked_row(index, row) for index, row in enumerate(rows)]
-        urls = [row["url"] for row in checked]
-        twice = sorted({url for url in urls if urls.count(url) > 1})
+        # A folded row can also write the dossier at its original URL.
+        claims = Counter(row[key] for row in checked for key in ("url", "folded_from") if key in row)
+        twice = sorted(url for url, count in claims.items() if count > 1)
         if twice:
             raise ValueError("more than one row for: " + ", ".join(twice))
         jobs = jobs_dir(root)
