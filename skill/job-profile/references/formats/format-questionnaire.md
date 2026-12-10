@@ -10,7 +10,9 @@ and every `job_search.yaml` key:
 - Basics: ask for the country of residence as an application form lists it
   (`basics.country`), confirmed citizenship country names
   (`basics.citizenships`), permit countries (`basics.permits`), `timezone`,
-  `legal_name`, `phone_whatsapp`, `address.*`, and an optional `birth_date`.
+  `legal_name`, `phone_whatsapp`, `address.*`, an optional `birth_date`, and an
+  optional `edge`: one or two sentences, in the user's own words, on what makes
+  their path unusual. Never write it for them.
   Residence is required for scouting; citizenships
   drive authorization answers and must never be inferred from residence.
 

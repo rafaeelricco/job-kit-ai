@@ -26,6 +26,12 @@
 #
 #   url               Personal site: label and href.
 #
+#   edge              Optional. One or two sentences, in your own words, on
+#                     what makes your path unusual, e.g. "I started in design
+#                     and moved to engineering, so I care about how people use
+#                     what I build." job-apply uses it as written in letters
+#                     and messages. Empty means it is left out.
+#
 # Empty means unknown. Never invent a value.
 # Never store ID numbers or passport details.
 
@@ -48,3 +54,4 @@ timezone: ""
 url:
   label: "Website"
   href: ""
+edge: ""

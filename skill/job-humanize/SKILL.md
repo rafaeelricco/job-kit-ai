@@ -40,20 +40,25 @@ source, outcome, or scope counts as a fact; take it only from the brief.
 Shorten, expand, merge, or split inside a slot, never across slots. A `we`
 claim stays `we`.
 
-This is factual outbound text: stay neutral. No opinion, humor, or first
-person the CONTRACT forbids. The rewrite stays in the draft's language.
+This is factual outbound text. Add no opinion the draft does not hold, and no
+humor or first person the CONTRACT forbids. Warmth the draft already has stays. The rewrite stays in the draft's language.
 
 Leave code, YAML, structured data, link targets, quotations, titles, and names
 as they are.
 
 ## Defaults
 
+All surfaces: write the way people talk. Use common words and short active
+sentences with one idea each, with no idioms or chains of nouns. Keep only the
+technical names the reader needs, and say what the others do.
+
 Spoken: one idea per sentence; light connectors (`so`, `and`) when they help;
 no fake hesitation. Keep any word budget or speaking time the brief gives.
 
-Written: the same plainness without imitating speech.
+Written: the same plainness, like an email to someone you respect, not a press
+release. Contractions are fine where the CONTRACT allows first person.
 
-`letter` and `script`: split any sentence over about 25 words, keeping the
+`letter` and `script`: split any sentence over about 20 words, keeping the
 order of ideas, unless the CONTRACT fixes that slot's sentence count.
 `summary` and `experience` keep their sentence shape.
 
@@ -79,6 +84,9 @@ stand for any words.
 - Announcing or dramatizing: "Let's dive in", "Here's the thing", "Here's what", "Here's why", "Here's how", "Honestly?", "Let me be honest", "Real talk", "Unpopular opinion", "The real question is", "The result?", "The catch?", "No X. No Y. Just Z.", "Let that sink in", a row of one-line punchlines.
 - Stock openers and closers: "I'm excited to announce", "I'm excited to share", "thrilled to share", "In today's fast-paced world", "In conclusion", "In summary", "To summarize", "Looking ahead", "Thoughts?", "Agree or disagree?", "Let me know in the comments", "Tag someone".
 - Chatbot wrappers inside the artifact: "Certainly!", "You're absolutely right", "Great question", "I hope this helps", "Want me to…?", an upbeat send-off.
+- Resume words in sentences: "spearhead", "architected", "orchestrate", "robust", "cross-functional", "stakeholder", "impactful", "drive impact", "drove impact", "proven track record", "results-oriented", "synergy", "best-in-class". Say what you did instead.
+- Cover-letter formulas: "I am writing to", "express my interest", "I look forward to hearing", "I am confident that", "aligns perfectly", "hit the ground running", "would be a great asset", "eager to contribute", "unique blend".
+- Sales talk: "generate value", "generated value", "add value", "bring value", "deliver value", "precisely", "my proposal is simple", "unique combination", "beyond technical implementation", "business goals", "throughout my career", "real value".
 - Filler and hedges on known facts: "It is important to note", "It's worth noting", "in order to", "could potentially".
 - Em and en dashes.
 - Decorative bold, bold-label bullet lists, Title Case headings, emoji on headings.
