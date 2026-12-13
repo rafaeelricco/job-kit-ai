@@ -65,15 +65,34 @@ def _fold(text):
     return " ".join(text.split())
 
 
+_FORMATTING = re.compile(r"\\(?:textbf|textit|texttt|textsf|textrm|textnormal|emph|underline|mbox)\s*\{")
+
+
 def _citation_text(source):
-    if not source:
-        return ""
+    """Compare visible profile wording without editing or executing the citation."""
     raw = source["text"]
-    if source["origin"] == "profile":
-        # Profile bullets are verbatim TeX. Decode only literal escapes for
-        # comparison, retaining the original source text in the evidence.
-        raw = re.sub(r"\\([&%$#_{}])", r"\1", raw)
-    return _fold(raw)
+    if source["origin"] != "profile":
+        return _fold(raw)
+    visible = []
+    pos = depth = 0
+    while pos < len(raw):
+        wrapper = _FORMATTING.match(raw, pos)
+        if wrapper:
+            depth += 1
+            pos = wrapper.end()
+            continue
+        if raw[pos] == "\\" and pos + 1 < len(raw) and raw[pos + 1] in "&%$#_{}":
+            pos += 1
+            visible.append(raw[pos])
+        elif raw[pos] == "}" and depth:
+            depth -= 1
+        elif raw[pos] in "\\{}":
+            # Unsupported commands or unmatched groups must not erase words.
+            return _fold(raw)
+        else:
+            visible.append(raw[pos])
+        pos += 1
+    return _fold(raw if depth else "".join(visible))
 
 
 def _numbers(text):

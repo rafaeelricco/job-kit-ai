@@ -205,6 +205,36 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exact achievement"):
             variants.select(self.data)
 
+    def test_formatted_profile_text_matches_visible_addition_and_swap(self):
+        for kind in ("addition", "swap"):
+            with self.subTest(kind=kind):
+                case = EvidenceTests()
+                case.setUp()
+                visible = "Built React & TypeScript tools for billing."
+                raw = r"Built \textbf{\emph{React} \& TypeScript} tools for billing."
+                if kind == "addition":
+                    item = case.library(visible)
+                else:
+                    item = variant(visible=visible)
+                    case.data["variants"] = [item]
+                source = case.task("tools", "direct", item)["sources"][0]
+                source["text"] = raw
+                result = variants.select(case.data)
+                self.assertEqual(len(result[kind + "s"]), 1)
+                self.assertEqual(source["text"], raw)
+                item["visible"] = visible.replace("billing", "operations")
+                with self.assertRaisesRegex(ValueError, "exact achievement"):
+                    variants.select(case.data)
+
+    def test_formatting_does_not_hide_commands_or_missing_braces(self):
+        entry = self.library("Built React tools for billing.")
+        source = self.task("tools", "direct", entry)["sources"][0]
+        for raw in (r"Built \unknown{React} tools for billing.", r"Built \textbf{React tools for billing.",
+                    r"Built \textbf{React} tools for \emph{a different client}."):
+            source["text"] = raw
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "exact achievement"):
+                variants.select(self.data)
+
     def test_redundant_addition_skipped(self):
         extra = self.library("Implemented billing portal features.")
         self.task("work", "direct", self.bullets[1], extra)
