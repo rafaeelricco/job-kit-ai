@@ -13,8 +13,9 @@ APPLIED = "2026-01-01"
 LOG = "- 2026-01-01 · applied via ats — job-apply"
 
 
-def event(day, name):
-    return f"- {day} · {name} via email · account:one · thread:thread — job-inbox"
+def event(day, name, applied=None):
+    binding = f" · applied:{applied}" if applied else ""
+    return f"- {day} · {name} via email · account:one · thread:thread{binding} — job-inbox"
 
 
 class HistoryTests(unittest.TestCase):
@@ -288,7 +289,7 @@ eligibility: confirmed
     def test_delivered_cohort_without_experiment_and_date_bound_events(self):
         log = [LOG, event("2026-01-02", "assessment"),
                "- 2026-01-03 · applied via ats · was rejected — job-apply",
-               event("2026-01-10", "human_invite")]
+               event("2026-01-10", "human_invite", applied="2026-01-03")]
         self.job(log="\n".join(log))
         self.call("record", url=URL, applied=APPLIED, role_family="backend", upload="file",
                   cv_sha256="d" * 64, cv_version="base", outreach="no", referral="no")
@@ -301,6 +302,32 @@ eligibility: confirmed
         low, high = cohort["human_invite_wilson95"]
         self.assertEqual(low, 0)
         self.assertAlmostEqual(high, 0.79345, places=5)
+
+    def test_invitation_for_first_attempt_survives_later_submission_on_same_url(self):
+        arm = self.select()["arm"]
+        self.job(log="\n".join([LOG, LOG.replace(APPLIED, "2026-01-03"),
+                                event("2026-01-10", "human_invite", applied=APPLIED)]))
+        saved = self.call("record", url=URL, applied=APPLIED, experiment="pilot", arm=arm,
+                          role_family="frontend-engineer", outreach="no", referral="no",
+                          upload="file", cv_version=arm, cv_sha256="a" * 64)
+        self.assertEqual(saved["gaps"], [])
+        self.assertFalse(self.call("sync")["written"])
+        first, second = self.call("lookup", url=URL)["matches"]
+        self.assertEqual(first["events"], {"human_invite": "2026-01-10"})
+        self.assertEqual(second["events"], {})
+        for window in self.call("report", as_of="2026-02-28")["windows"].values():
+            self.assertEqual(window["all"]["human_invite"], 1)
+            self.assertEqual(window["experiments"][0]["human_invite"], 1)
+
+    def test_ambiguous_legacy_or_inconsistent_binding_keeps_both_attempts_without_credit(self):
+        for when, applied in (("2026-01-10", None), ("2026-01-10", "2026-01-05"),
+                              ("2026-01-02", "2026-01-03")):
+            with self.subTest(applied=applied):
+                self.job(log="\n".join([LOG, LOG.replace(APPLIED, "2026-01-03"),
+                                        event(when, "human_invite", applied)]))
+                result = self.call("lookup", url=URL)
+                self.assertEqual(len(result["gaps"]), 1)
+                self.assertEqual([r["events"] for r in result["matches"]], [{}, {}])
 
     def test_experiment_excludes_unconfirmed_and_referred(self):
         for i, (eligibility, referral) in enumerate([("unknown", "no"), ("confirmed", "yes"), ("confirmed", "unknown")]):

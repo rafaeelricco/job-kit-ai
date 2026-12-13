@@ -14,7 +14,10 @@ submission key is the normalized posting URL plus the actual application
 date. Repeat imports preserve delivery details and the earliest date of each
 outcome. Neither frontmatter status, plans, previews, acknowledgements nor
 ambiguous submits establish an application. Never infer the delivered CV
-from a file left on disk.
+from a file left on disk. An inbox event's `applied` date selects the exact
+attempt at that URL. Keep earlier bindings for legacy events without this
+field. First imports of legacy events require one possible submission.
+Report ambiguous or invalid matches as gaps while retaining the submissions.
 
 - `lookup` takes `url`, plus `company` and `title` when known. It returns
   `matches` by URL and `siblings` by company and title slug across other

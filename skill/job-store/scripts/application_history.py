@@ -16,7 +16,8 @@ from validate_dossier import CHANNEL, ELIGIBILITY, MARKER, STATUS, frontmatter, 
 from validate_extract import real_day
 
 HISTORY = "application-history.json"
-INBOX = re.compile(r"- (\d{4}-\d\d-\d\d) · (\w+) via email · account:\S+ · thread:\S+ — job-inbox")
+INBOX = re.compile(r"- (\d{4}-\d\d-\d\d) · (\w+) via email · account:\S+ · thread:\S+"
+                   r"(?: · applied:(\S+))? — job-inbox")
 OUTCOMES = ("human_invite", "assessment", "booked", "completed", "rejected", "offer")
 CHOICES = {
     "cv_version": ("v3", "base", "platform", "unknown"),
@@ -147,15 +148,11 @@ def dossier(path, archive=False):
                        events={})
             rows[validate_row(row)] = row
         elif inbox:
-            when, event = inbox.groups()
+            when, event, matched = inbox.groups()
             if event in (*OUTCOMES, "interview"):
-                events.append((day(when), "legacy_interview" if event == "interview" else event))
-    for when, event in events:
-        candidates = [key for key in rows if key[1] <= when]
-        if candidates:
-            add_event(rows[max(candidates)], event, when)
+                events.append((url, day(when), "legacy_interview" if event == "interview" else event, matched))
     require(rows or fields["status"] not in ("applied", "interview", "offer", "rejected"), "missing applied log")
-    return rows
+    return rows, events
 
 
 def scout(root):
@@ -169,10 +166,7 @@ def scout(root):
 def scan(directory, rows, gaps, archive=False):
     jobs = directory / "jobs"
     seen = set()
-    # A late import can introduce an intervening application date for the
-    # same URL. Do not copy an already bound dated event onto that attempt.
-    bound = {(r["url"], event, when): key for key, r in rows.items()
-             for event, when in r["events"].items()}
+    pending = []
     folders = (jobs, jobs / ".trash")
     for folder in folders:
         if not folder.exists():
@@ -182,7 +176,7 @@ def scan(directory, rows, gaps, archive=False):
             if path.suffix != ".md":
                 continue
             try:
-                submitted = dossier(path, archive)
+                submitted, events = dossier(path, archive)
             except (ValueError, OSError) as error:
                 gaps.append({"file": path.name, "reason": str(error)})
                 continue
@@ -190,10 +184,30 @@ def scan(directory, rows, gaps, archive=False):
                 require(archive or folder != jobs or key not in seen, "duplicate dossier application")
                 if folder == jobs:
                     seen.add(key)
-                saved = rows.setdefault(key, dict(row, events={}))
-                for event, when in row["events"].items():
-                    if bound.setdefault((row["url"], event, when), key) == key:
-                        add_event(saved, event, when)
+                rows.setdefault(key, row)
+            pending.extend((path.name, *event) for event in events)
+
+    # Look across the entire history, including attempts in other dossiers.
+    by_url = {}
+    for key in rows:
+        by_url.setdefault(key[0], []).append(key)
+    for filename, url, when, event, matched in pending:
+        if matched is not None:
+            key = (url, matched)
+            if key not in rows or matched > when:
+                gaps.append({"file": filename, "reason": f"{event} on {when}: invalid submission date"})
+                continue
+        else:
+            candidates = [key for key in by_url.get(url, []) if key[1] <= when]
+            # Keep an existing legacy binding when a later sync imports
+            # another attempt. Never guess which attempt a message concerns.
+            if any(rows[k]["events"].get(event) == when for k in candidates):
+                continue
+            if len(candidates) != 1:
+                gaps.append({"file": filename, "reason": f"{event} on {when}: no unique submission"})
+                continue
+            key, = candidates
+        add_event(rows[key], event, when)
     return seen
 
 
