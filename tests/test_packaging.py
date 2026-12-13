@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import REPO, read, skill_dirs  # noqa: E402
 
 sys.path.insert(0, str(REPO / "scripts"))
+import package_release  # noqa: E402
 
 
 REMOTE_SH: Path = REPO / "scripts" / "remote.sh"
@@ -201,6 +202,8 @@ class RequiredFilesTests(unittest.TestCase):
                     entries, "parsed no required files from %s" % installer.relative
                 )
                 self.assertIn("scripts/install.sh", entries)
+                self.assertIn("skill/job-search/SKILL.md", entries)
+                self.assertNotIn("skill/job-scout/SKILL.md", entries)
 
     def test_declared_paths_exist(self):
         for installer in INSTALLERS:
@@ -272,8 +275,10 @@ class RequiredFilesTests(unittest.TestCase):
             previous = required_files(installer.path, shown.stdout)
             with self.subTest(installer=installer.label, release=tag):
                 accepted = self.ACCEPTED_DROPS.get(tag, frozenset())
+                # The archive also ships a notice for pre-rename installers.
+                shipped = set(self.declared[installer.label]) | {package_release.SEARCH_NOTICE}
                 dropped = sorted(
-                    set(previous) - set(self.declared[installer.label]) - accepted
+                    set(previous) - shipped - accepted
                 )
                 self.assertEqual(
                     dropped,

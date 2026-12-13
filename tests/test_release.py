@@ -297,6 +297,8 @@ class ReleaseArchiveTests(unittest.TestCase):
         self.assertEqual(assets["VERSION"], b"v1.0.0\n")
         self.assertIn("job-kit/LICENSE", files)
         self.assertIn("job-kit/skill/captcha-solver/SKILL.md", files)
+        self.assertIn(b"name: job-search", files["job-kit/skill/job-search/SKILL.md"])
+        self.assertNotIn(b"name:", files["job-kit/skill/job-scout/SKILL.md"])
         for installer in INSTALLERS:
             for name in required_files(installer.path):
                 self.assertIn("job-kit/" + name, files)
@@ -474,10 +476,14 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.success(f.run("fetch"))
             # Older releases predate skills this revision requires.
             shutil.rmtree(f.package / "skill/job-company-scout")
+            shutil.rmtree(f.package / "skill/job-scout")
+            (f.package / "skill/job-search").rename(f.package / "skill/job-scout")
             result = f.run("fetch", version="v1.0.1")
             self.success(result)
             self.assertEqual((f.package / "VERSION").read_text(), "v1.0.1\n")
             self.assertTrue((f.package / "skill/job-company-scout/SKILL.md").is_file())
+            self.assertTrue((f.package / "skill/job-search/SKILL.md").is_file())
+            self.assertNotIn("name:", (f.package / "skill/job-scout/SKILL.md").read_text())
             self.assertEqual(f.backups(), [])
         self.each_shell(scenario)
 
@@ -534,6 +540,7 @@ class ReleaseInstallerTests(unittest.TestCase):
             self.assertNotEqual(f.run("fetch", version="v1.0.1").returncode, 0)
             for change in ({"skill/job-match/scripts/models.py": None},
                            {"skill/captcha-solver/SKILL.md": None},
+                           {"skill/job-search/SKILL.md": None, "skill/job-scout/SKILL.md": b"old"},
                            {"VERSION": b"v9.9.9\n"}, {"scripts/remote.ps1": None},
                            {"VERSION": b"v1.0.1\n\n"}, {".git/HEAD": b"ref: refs/heads/main\n"},
                            {"../escaped.txt": b"must not extract"}):

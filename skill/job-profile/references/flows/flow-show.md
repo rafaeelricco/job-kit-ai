@@ -34,7 +34,7 @@ to `/job-profile continue fill basics.country`.
 ## Blocks
 
 Print `### Profile card`, then `### Constraints` — this Blocks law is the
-owner; job-scout preflight derives its card and constraints from it:
+owner; job-search preflight derives its card and constraints from it:
 
 - Profile card: primary role · top skills · industries · languages
 - Constraints: citizenships · residence country · work model · job types ·
@@ -68,7 +68,7 @@ the target-role sentence.
 `### Packs` third when `data/search_packs.yaml` is readable: `id · entry host ·
 enabled|disabled · route=json|board|careers|companies|DOM|missing|invalid|disabled · location=surface|keep-only|invalid · tokens · explicit boards`.
 `location=keep-only` when the pack declares `location: keep-only`; key absent → `location=surface`; any other present value → `location=invalid`, naming the pack.
-`tokens` = the placeholder tokens in the pack's `formulations`; key absent → `[role]`, the default job-scout runs.
+`tokens` = the placeholder tokens in the pack's `formulations`; key absent → `[role]`, the default job-search runs.
 Load `./references/schemas/schema-search-packs.md` for route completeness.
 `explicit boards` counts enabled `boards` rows; absent means zero.
 List only `packs`; discovery markets are listed by `/job-company-scout`.
@@ -78,7 +78,7 @@ route → `route=invalid`; `route_required: true` and enabled → `route=missing
 The same line must name the affected pack.
 Route status belongs in `### Packs`, not the Gaps allowlist.
 
-Absent → one line saying job-scout will STOP until this file exists (emit via
+Absent → one line saying job-search will STOP until this file exists (emit via
 `/job-profile` or add packs via `/job-profile`).
 
 `### Answers` fifth when `data/answers.yaml` `qa[]` or `pending[]` is non-empty or any `scout/applications/*/plan.json` has `needs_you[]`: one line per row, `{question} · {scope or global} · {unanswered for a pending[] row, else confirmed_at}`; answers are not printed. Then `{n} unanswered` = the union of distinct normalized `pending[]` `question`s, and distinct `needs_you[].what` (normalized as `job-apply/references/contracts/contract-screening.md` rule 3) across those plans for which no `qa[]` row has a non-empty `answer`, an equal normalized `question`, and either no `scope` or an `ats` scope equal to that plan's `ats`. A `company` or `country` scope never reduces the count: this flow reads no dossier, so the count is an upper bound.

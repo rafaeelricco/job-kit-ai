@@ -1,6 +1,6 @@
 ---
 name: job-match
-description: "Deep-rank scout dossiers, score one named dossier, or score one posting already in the conversation against MatchingPolicy. Returns a read-only fit report plus source-grounded resume guidance for displayed jobs. Also lists saved dossiers without scoring."
+description: "Deep-rank saved job dossiers, score one named dossier, or score one posting already in the conversation against MatchingPolicy. Returns a read-only fit report plus source-grounded resume guidance for displayed jobs. Also lists saved dossiers without scoring."
 argument-hint: "list [all | status-board | <dossier>] | [all | <dossier>] [--exclude <status>[,…]] [--top <n>] [--typesafe]"
 ---
 

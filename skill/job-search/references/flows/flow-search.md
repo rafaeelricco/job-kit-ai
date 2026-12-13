@@ -1,4 +1,4 @@
-# Job scout — search
+# Job search — search
 
 One pack at a time; never two on the same host.
 
@@ -104,7 +104,7 @@ unresolved with the throttle reason. Invalid configuration never falls back.
 A successful same-board listing counts as recovered even when it has no
 matching postings; otherwise the board is unresolved and named under Gaps.
 Preserve the counts `api_ok` (including `valid_empty`), `valid_empty`,
-`fallback_attempted`, `fallback_recovered`, and `unresolved` for the scout
+`fallback_attempted`, `fallback_recovered`, and `unresolved` for the search
 report. Failed, partial, deferred, or unresolved runs are not zero-result
 runs and never mark a posting closed; a valid empty API response is a zero.
 

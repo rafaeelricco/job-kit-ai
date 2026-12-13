@@ -60,17 +60,17 @@ Run these skills in your agent:
 1. `/job-profile` — create and activate a profile from your CV, register an
    existing one, or edit search preferences, packs, and CV settings. Profile
    setup requires a coding agent.
-2. `/job-scout` — find openings from selected search packs or a site URL.
+2. `/job-search` — find openings from selected search packs or a site URL.
 3. `/job-match list` — review saved jobs and application statuses.
 4. `/job-apply` — fill, submit, and record applications.
 5. `/job-inbox` — check replies from a session with Gmail access.
 
 Run `/job-company-scout uk` to discover employers and save verified careers
-pages in your search packs. Then run the Job Scout pack IDs it reports.
+pages in your search packs. Then run `/job-search` with the pack IDs it reports.
 Discovery retains companies without careers pages for later research.
 
 **`/job-apply` submits without pausing for approval.** Use `/job-prep` to prepare
-application packages without submitting. Scout finds and records jobs; inbox
+application packages without submitting. Job Search finds and records jobs. Inbox
 reads mail and updates matching records.
 
 Your profile defaults to `${XDG_CONFIG_HOME:-$HOME/.config}/job-kit`:
@@ -88,7 +88,7 @@ Poppler extraction modes plus visual review. See the [refinement contract](skill
 [extraction contract](skill/job-resume-refine/references/contracts/contract-extraction.md),
 and [report format](skill/job-resume-refine/references/formats/format-report.md).
 
-`/job-match --typesafe` (or `/job-scout … --typesafe`) fills fit scores with TypeSafe's Jev model instead of
+`/job-match --typesafe` (or `/job-search … --typesafe`) fills fit scores with TypeSafe's Jev model instead of
 the LLM match worker; high or low-confidence rows are still re-checked by the
 validate worker. Set `TYPESAFE_API_KEY` (from
 https://console.typesafe.ai/settings/keys) first. It sends each job and your
@@ -96,7 +96,7 @@ full match profile to `api.typesafe.ai`: roles, skills, domains, languages,
 work history, preferences, work authorization, and search constraints. Your
 name, contact details, and compensation fields are not included.
 
-Scout and Match evaluate roles independently of pay. Scout saves the posted
+Job Search and Job Match evaluate roles independently of pay. Job Search saves the posted
 salary as an application fact. The application queue checks that amount
 against your current minimum.
 
@@ -108,7 +108,7 @@ Each skill contains its usage and detailed workflow:
 | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
 | [job-profile](skill/job-profile/SKILL.md)             | Create, register, or edit a profile.                                           |
 | [job-company-scout](skill/job-company-scout/SKILL.md) | Discover employers and save verified careers pages in search packs.            |
-| [job-scout](skill/job-scout/SKILL.md)                 | Find and rank live openings.                                                   |
+| [job-search](skill/job-search/SKILL.md)               | Find and rank live openings.                                                   |
 | [job-match](skill/job-match/SKILL.md)                 | List saved dossiers, assess fit, and get resume guidance.                      |
 | [job-prep](skill/job-prep/SKILL.md)                   | Prepare applications without submitting.                                       |
 | [job-apply](skill/job-apply/SKILL.md)                 | Submit and record applications.                                                |

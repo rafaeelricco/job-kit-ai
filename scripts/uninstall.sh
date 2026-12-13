@@ -16,7 +16,7 @@ ASIDE_ACCOUNT_ID="${ASIDE_ACCOUNT:-0}"
 KIT_OWNERSHIP_FILES="scripts/agents/install.sh scripts/agents/lib.sh
 scripts/aside/install.sh scripts/aside/lib.sh
 skill/job-profile/SKILL.md
-skill/job-scout/SKILL.md"
+skill/job-search/SKILL.md"
 
 DRY_RUN=0
 # Space-separated target list for the current run_plan; used by browser-use plan
@@ -242,9 +242,9 @@ Usage: uninstall.sh                 # interactive menu (TTY required)
        uninstall.sh -h|--help
 
 Targets:
-  aside     Aside skills (job-company-scout, job-scout, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store)
+  aside     Aside skills (job-company-scout, job-search, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store)
   agents    Coding-agent skills (job-company-scout, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store, job-resume-refine, job-resume-review)
-  browser-use  Browser skills (job-scout, job-apply, job-prep) in coding-agent homes, plus
+  browser-use  Browser skills (job-search, job-apply, job-prep) in coding-agent homes, plus
                the browser-use driver: its skill, its CLI, its state directory.
                Never a browser app bundle
   profile   Delete profile root(s) + matching profile-root pointers
@@ -278,7 +278,7 @@ uninstall_aside() {
     local dest_root name dest
     dest_root="$(resolve_aside_skills_root)" || exit 1
     echo "== job-kit Aside uninstall for ${dest_root} =="
-    for name in ${SKILL_NAMES}; do
+    for name in ${ASIDE_OWNED_NAMES}; do
       dest="$(skill_dest "${dest_root}" "${name}")"
       unlink_skill "${dest}" "${repo}" "${name}"
     done
@@ -322,7 +322,7 @@ uninstall_agents() {
 
 # uninstall_browser_use — remove kit-owned browser skill links, then the
 # browser-use driver artifacts plan_rows_browser_use listed (subshell).
-# Two different ownership stories in one target: the job-scout / job-apply links
+# Two different ownership stories in one target: the job-search / job-apply links
 # are kit-owned and go through unlink_skill's readlink predicate exactly as the
 # agents channel does; the driver is browser-use's own installation, so only the
 # three artifacts the plan named are touched — never a browser app bundle.
@@ -338,7 +338,7 @@ uninstall_browser_use() {
     # Remove browser skills and dependencies unused by a remaining agents install.
     unlink_browser_skills_from() {
       local root="$1" n d agents_owned=0
-      for n in ${BROWSER_SKILL_NAMES}; do
+      for n in ${BROWSER_OWNED_NAMES}; do
         d="$(skill_dest "${root}" "${n}")"
         unlink_skill "${d}" "${repo}" "${n}"
       done
@@ -619,7 +619,12 @@ kit_owned_missing() {
     printf '%s\n' "skill/"
     return 0
   fi
-  for rel in ${KIT_OWNERSHIP_FILES}; do
+  # Only an existing cache can use the pre-rename layout. Keep the full path checks.
+  local files="${KIT_OWNERSHIP_FILES}"
+  if [ ! -e "$1/skill/job-search" ] && [ ! -L "$1/skill/job-search" ]; then
+    files="${files/job-search/job-scout}"
+  fi
+  for rel in ${files}; do
     cur="${dir}"
     rest="${rel}"
     while [ -n "${rest}" ]; do
@@ -711,7 +716,7 @@ plan_row() {
 }
 
 # plan_rows_aside — rows for the aside target. No mutation.
-# Mirrors uninstall_aside (below): SKILL_NAMES at the resolved root.
+# Mirrors uninstall_aside (below): ASIDE_OWNED_NAMES at the resolved root.
 plan_rows_aside() {
   local repo="${REPO_ROOT}"
   (
@@ -720,7 +725,7 @@ plan_rows_aside() {
     local dest_root name
     dest_root="$(resolve_aside_skills_root)" || exit 1
     printf 'H%saside%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest_root}"
-    for name in ${SKILL_NAMES}; do
+    for name in ${ASIDE_OWNED_NAMES}; do
       plan_row "$(skill_dest "${dest_root}" "${name}")" "${name}" current
     done
   )
@@ -760,7 +765,7 @@ plan_rows_agents() {
 }
 
 # plan_rows_browser_use — rows for the browser-use target. No mutation.
-# Mirrors plan_rows_agents over BROWSER_SKILL_NAMES, then adds the driver
+# Mirrors plan_rows_agents over BROWSER_OWNED_NAMES, then adds the driver
 # section. One deliberate difference from that mirror: the override branch does
 # not end the walk: a prior --target install may still sit under the default
 # homes, and --path may have written the driver under CLAUDE_SKILLS as well.
@@ -800,7 +805,7 @@ plan_rows_browser_use() {
     }
     if [ -n "${override}" ]; then
       printf 'H%sbrowser-use (override)%s%s\n' "${ROW_FS}" "${ROW_FS}" "${override}"
-      for name in ${BROWSER_SKILL_NAMES}; do
+      for name in ${BROWSER_OWNED_NAMES}; do
         plan_row "$(skill_dest "${override}" "${name}")" "${name}" current 1
       done
       plan_browser_shared_deps "${override}"
@@ -813,7 +818,7 @@ plan_rows_browser_use() {
           printf 'N%snothing to uninstall%s%s\n' "${ROW_FS}" "${ROW_FS}" "${root}"; continue
         fi
         printf 'H%sbrowser-use · %s%s%s\n' "${ROW_FS}" "${label}" "${ROW_FS}" "${root}"
-        for name in ${BROWSER_SKILL_NAMES}; do
+        for name in ${BROWSER_OWNED_NAMES}; do
           plan_row "$(skill_dest "${root}" "${name}")" "${name}" current 1
         done
         plan_browser_shared_deps "${root}"
@@ -1126,7 +1131,7 @@ links_owned_by() {
       # The union, not SKILL_NAMES: a browser-channel link under an agent home
       # is just as stranded by a purge as a profile one, whichever target
       # installed it.
-      for n in ${ALL_SKILL_NAMES}; do
+      for n in ${ALL_SKILL_NAMES} job-scout; do
         owned_by_root "$(skill_dest "${r}" "${n}")" "${n}" "${dest}" "${phys}"
       done
     }
@@ -1175,7 +1180,7 @@ EOF
         printf '%s\n' "${blocker} (exists but cannot be inspected)"
         return 0
       fi
-      for n in ${SKILL_NAMES}; do
+      for n in ${ASIDE_OWNED_NAMES}; do
         owned_by_root "$(skill_dest "${r}" "${n}")" "${n}" "${dest}" "${phys}"
       done
     }
@@ -1520,11 +1525,11 @@ unremovable_skill_entries() {
     # will never unlink would block a run that was always going to succeed.
     # shellcheck source=agents/lib.sh
     . "${REPO_ROOT}/scripts/agents/lib.sh"
-    names="${BROWSER_SKILL_NAMES} ${BROWSER_SHARED_DEPS} browser-use"
+    names="${BROWSER_OWNED_NAMES} ${BROWSER_SHARED_DEPS} browser-use"
   elif [ "${target}" = aside ]; then
     # shellcheck source=aside/lib.sh
     . "${REPO_ROOT}/scripts/aside/lib.sh"
-    names="${SKILL_NAMES}"
+    names="${ASIDE_OWNED_NAMES}"
   else
     die "internal error: unremovable_skill_entries unknown target: ${target}"
   fi
@@ -1540,7 +1545,7 @@ unremovable_skill_entries() {
       if [ "${target}" = agents ]; then
         case " ${BROWSER_SHARED_DEPS} " in
           *" ${name} "*)
-            for n in ${BROWSER_SKILL_NAMES}; do
+            for n in ${BROWSER_OWNED_NAMES}; do
               if is_kit_skill_link "$(skill_dest "${root}" "${n}")" "${REPO_ROOT}" "${n}"; then
                 continue 2
               fi
@@ -1589,7 +1594,7 @@ unremovable_copies() {
     for name in $(
       # shellcheck source=aside/lib.sh
       . "${REPO_ROOT}/scripts/aside/lib.sh"
-      printf '%s\n' "${SKILL_NAMES}"
+      printf '%s\n' "${ASIDE_OWNED_NAMES}"
     ); do
       dest="${root}/${name}"
       [ -d "${dest}" ] || continue
@@ -1673,7 +1678,7 @@ run_plan() {
     # browser-use joins the test: the survivor scan now enumerates
     # ALL_SKILL_NAMES under an agent home, and only this target unlinks the
     # browser half of that union. Without it, an aside+agents+cache run would
-    # exempt roots whose job-scout / job-apply links nothing has removed.
+    # exempt roots whose job-search / job-apply links nothing has removed.
     if [ "${seen_aside}" -eq 1 ] && [ "${seen_agents}" -eq 1 ] && [ "${seen_browser}" -eq 1 ]; then
       scope=survivors
     fi

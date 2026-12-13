@@ -139,6 +139,15 @@ exit /b 97
     def names(self):
         return {path.name for path in self.skills.iterdir()}
 
+    def install_legacy_search(self):
+        source = self.kit / "skill/job-scout"
+        source.mkdir()
+        self.link_directory(self.skills / "job-scout", source)
+        source.rmdir()  # A cache upgrade leaves a dangling link until the channel runs.
+        copy = self.aside / "job-scout"
+        copy.mkdir()
+        (copy / ".job-kit").write_text(shell_path(source, self.kind) + "\n", encoding="utf-8")
+
     def link_solver(self):
         source = self.kit / "skill" / SOLVER
         dest = self.skills / SOLVER
@@ -184,6 +193,51 @@ class BrowserChannelTests(unittest.TestCase):
             self.assertEqual(before, sorted(str(path.relative_to(f.root)) for path in f.root.rglob("*")))
         self.each_shell(scenario)
 
+    def test_search_upgrade_previews_then_retires_owned_link_and_copy(self):
+        def scenario(f):
+            f.install_legacy_search()
+            preview = f.run("install", "all", "--dry-run")
+            self.success(preview)
+            self.assertIn("remove old link", preview.stdout)
+            self.assertIn("remove old skill", preview.stdout)
+            self.assertEqual(f.names(), {"job-scout"})
+            self.assertTrue((f.aside / "job-scout/.job-kit").is_file())
+            for _ in range(2):
+                self.success(f.run("install", "all"))
+                for root in (f.skills, f.aside):
+                    self.assertNotIn("job-scout", {p.name for p in root.iterdir()})
+                    self.assertTrue((root / "job-search/SKILL.md").is_file())
+        self.each_shell(scenario)
+
+    def test_blocked_search_install_keeps_legacy_entries(self):
+        def scenario(f):
+            f.install_legacy_search()
+            for root, channel in ((f.skills, "browser-use"), (f.aside, "aside")):
+                (root / "job-search").mkdir()
+                self.assertNotEqual(f.run(channel + "/install").returncode, 0)
+                self.assertIn("job-scout", {p.name for p in root.iterdir()})
+        self.each_shell(scenario)
+
+    def test_search_uninstall_before_upgrade_removes_owned_entries(self):
+        def scenario(f):
+            f.install_legacy_search()
+            self.success(f.run("uninstall", "browser-use", "aside"))
+            self.assertEqual(f.names(), set())
+            self.assertEqual(list(f.aside.iterdir()), [])
+        self.each_shell(scenario)
+
+    def test_foreign_scout_entries_survive_install_and_uninstall(self):
+        def scenario(f):
+            other = f.root / "other"
+            other.mkdir()
+            f.link_directory(f.skills / "job-scout", other)
+            (f.aside / "job-scout").mkdir()
+            self.success(f.run("install", "all"))
+            self.success(f.run("uninstall", "browser-use", "aside"))
+            self.assertEqual((f.skills / "job-scout").resolve(), other)
+            self.assertTrue((f.aside / "job-scout").is_dir())
+        self.each_shell(scenario)
+
     def test_browser_only_cycle_removes_all_skills(self):
         def scenario(f):
             self.success(f.run("browser-use/install"))
@@ -218,7 +272,7 @@ class BrowserChannelTests(unittest.TestCase):
             self.assertEqual(f.names(), before)
             self.success(f.run("uninstall", "browser-use"))
             self.assertEqual(before - f.names(),
-                             {SOLVER, "job-scout", "job-apply", "job-prep", "browser-use"})
+                             {SOLVER, "job-search", "job-apply", "job-prep", "browser-use"})
             self.assertIn("job-company-scout", f.names())
             self.assertIn("job-match", f.names())
             self.assertIn("job-profile", f.names())
@@ -374,7 +428,8 @@ class BrowserChannelTests(unittest.TestCase):
             self.assertTrue((installed / "SKILL.md").is_file())
             self.assertFalse(installed.is_symlink())
             self.assertIn("job-profile", f.names())
-            self.assertIn("job-scout", f.names())
+            self.assertIn("job-search", f.names())
+            self.assertNotIn("job-scout", f.names())
         self.each_shell(scenario)
 
 
@@ -386,6 +441,7 @@ class BrowserDependencyTests(unittest.TestCase):
             ("CORE_SKILL_NAMES", "CoreSkillNames"),
             ("SKILL_NAMES", "SkillNames"),
             ("BROWSER_SKILL_NAMES", "BrowserSkillNames"),
+            ("BROWSER_OWNED_NAMES", "BrowserOwnedNames"),
             ("BROWSER_SHARED_DEPS", "BrowserSharedDeps"),
             ("ALL_SKILL_NAMES", "AllSkillNames"),
         ):
@@ -401,6 +457,8 @@ class BrowserDependencyTests(unittest.TestCase):
         aside_ps = (REPO / "scripts/aside/lib.ps1").read_text(encoding="utf-8")
         self.assertEqual(_shell_list(aside, "SKILL_NAMES"),
                          _powershell_list(aside_ps, "AsideSkillNames"))
+        self.assertEqual(_shell_list(aside, "ASIDE_OWNED_NAMES"),
+                         _powershell_list(aside_ps, "AsideOwnedNames"))
         self.assertNotIn(SOLVER, _powershell_list(aside_ps, "AsideSkillNames"))
         for active in (
             _shell_list(bash, "SKILL_NAMES"),

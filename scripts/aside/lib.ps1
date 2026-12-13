@@ -3,10 +3,11 @@
 
 $script:AsideCoreSkillNames = @('job-store')
 $script:AsideSkillNames = @(
-  'job-company-scout', 'job-scout', 'job-apply', 'job-prep', 'job-resume-refine', 'job-resume-review',
+  'job-company-scout', 'job-search', 'job-apply', 'job-prep', 'job-resume-refine', 'job-resume-review',
   'job-profile', 'job-match', 'job-stories',
   'job-inbox', 'job-humanize'
 ) + $script:AsideCoreSkillNames
+$script:AsideOwnedNames = $script:AsideSkillNames + 'job-scout'
 $script:AsideKitMarker = '.job-kit'
 
 # Resolve-AsideSkillsRoot

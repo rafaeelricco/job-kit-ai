@@ -76,7 +76,7 @@ exactly:
 ```
 
 Do not fabricate `## Posting` or any gate key, and add no frontmatter key
-beyond those. A later `/job-scout` search that finds this URL live fills `## Posting` and
+beyond those. A later `/job-search` search that finds this URL live fills `## Posting` and
 drops `incomplete`; `refresh` reads only `status: new` dossiers, so it skips this one. Where the operator found the posting is not
 recorded.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind the tokens after /job-scout to a run, per `job-scout/references/flows/flow-preflight.md`.
+"""Bind the tokens after /job-search to a run, per `job-search/references/flows/flow-preflight.md`.
 
 stdin:  {"tokens": ["all" | "<pack id>" | "<url or bare domain>" | "refresh" | "--typesafe", ...],
          "deck": [{"id", "enabled"?, "entry"?}, ...]}            (deck in file order)

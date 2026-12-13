@@ -16,7 +16,7 @@ Pass CandidateProfile, surviving JobProfiles, policy, and state schema to `./ref
 
 Resolve the first working Python 3 launcher in order: `python3`, `py -3` on Windows, then `python` if its reported major version is 3. Missing launcher or unreadable scorer → name the dependency and end.
 
-Run `./scripts/score.py` by absolute path with `{"candidate", "jobs", "matches", "postings"}` on stdin, where `postings` maps each extracted JobProfile URL to the source excerpt text it was extracted from: a dossier excerpt's `posting`, scout's run-local `posting` (the body persist writes as `## Posting`), or the pasted body. It writes `level` and `reasons` per contract **Fit levels**. Drop rows with `score_error` and record the error under Gaps. Note `evidence_dropped` there and retain the scored row.
+Run `./scripts/score.py` by absolute path with `{"candidate", "jobs", "matches", "postings"}` on stdin, where `postings` maps each extracted JobProfile URL to the source excerpt text it was extracted from: a dossier excerpt's `posting`, job-search's run-local `posting` (the body persist writes as `## Posting`), or the pasted body. It writes `level` and `reasons` per contract **Fit levels**. Drop rows with `score_error` and record the error under Gaps. Note `evidence_dropped` there and retain the scored row.
 
 ## Review
 

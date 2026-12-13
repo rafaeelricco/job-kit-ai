@@ -64,7 +64,7 @@ consumed at **Activate handoff** after emit/fill.
 ## Activate ask (create + register-existing)
 
 Once absolute `<target>` is known, ask whether to make it the machine Profile
-root (so scout/apply can resolve it). Enum; **Yes (Recommended)** first.
+root (so `/job-search` and `/job-apply` can resolve it). Enum; **Yes (Recommended)** first.
 Register-existing: this is the only remaining question — ask it alone.
 Pointer / dual-home / pure-convention mechanics: `./references/flows/flow-activate.md` only.
 Describe Activate as making `<target>` the Profile root skills resolve: by path
@@ -74,7 +74,7 @@ session env export never reaches Aside.
 
 Example prompt:
 
-> Set `<target>` as this machine’s active Profile root so scout/apply resolve
+> Set `<target>` as this machine’s active Profile root so `/job-search` and `/job-apply` resolve
 > your facts? **Yes (Recommended)** / **No**. Silence is not Yes.
 
 - **Yes (Recommended)** → **Activate handoff** runs `./references/flows/flow-activate.md` end-to-end.

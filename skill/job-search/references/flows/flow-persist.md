@@ -1,4 +1,4 @@
-# Job scout — persist
+# Job search — persist
 
 Run `job-store/scripts/persist_dossiers.py` once. It is the only writer of
 `scout/jobs/`: never write, rename, or lock a dossier by hand, and never write

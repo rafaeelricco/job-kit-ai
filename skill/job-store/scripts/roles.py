@@ -1,6 +1,6 @@
 """Role slugs (`positions`) and seniority levels (`seniority`) for job_search.yaml.
 
-Shared by job-scout collectors and job-match scoring. A role slug is lowercase
+Shared by job-search collectors and job-match scoring. A role slug is lowercase
 words joined by `-`, with no level word (`fullstack-engineer`). A title matches
 a slug when a run of consecutive title words, glued together, equals the slug
 without hyphens, so `Full-Stack`, `Full Stack`, and `Fullstack` all match

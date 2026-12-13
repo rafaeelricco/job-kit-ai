@@ -2,7 +2,7 @@
 
 Optional cache of the card `show` otherwise derives. Full rewrite: `card refresh`
 via `flow-mutate.md` after diff → yes. Same-cycle clear of `primary_role` on a
-`positions` write is also `flow-mutate.md`. job-scout may glob this file in.
+`positions` write is also `flow-mutate.md`. job-search may glob this file in.
 
 ## Schema
 

@@ -45,5 +45,5 @@ write-up, list the `ready` stories with what each covers instead.
 - Promote a story's "we" to "I", or render a credit the deck gives to someone else
 - Render a hobby, family, marital status, age, health, religion, address, salary, or visa status
 - Network: no company research, no scrape, no sign-up
-- Run job-scout or job-apply
+- Run job-search or job-apply
 - Copy another profile's stories

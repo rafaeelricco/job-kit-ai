@@ -22,7 +22,7 @@ Options:
   --dry-run   Print the plan, link nothing
   -h, --help  Show this help
 
-Links job-company-scout, job-scout, job-apply and job-prep (with their shared dependencies) into
+Links job-company-scout, job-search, job-apply and job-prep (with their shared dependencies) into
 every coding-agent home present, then offers the browser-use CLI, a Chromium
 browser, and the driver skill for anything still missing.
 
@@ -88,6 +88,22 @@ function New-PlanRowDriver {
   return (New-PlanRow 'N' 'missing driver' $dest)
 }
 
+function Add-RetiredSearchLinkRow {
+  param($Rows, [string]$Root)
+  $dest = Get-SkillDest $Root 'job-scout'
+  if (Test-KitSkillLink $dest $script:RepoRoot 'job-scout') {
+    $Rows.Add((New-PlanRow 'I' 'remove old link' $dest)) | Out-Null
+  }
+}
+
+function Remove-RetiredSearchLink {
+  param([string]$Root)
+  $dest = Get-SkillDest $Root 'job-scout'
+  if (Test-KitSkillLink $dest $script:RepoRoot 'job-scout') {
+    Unlink-Skill $dest $script:RepoRoot 'job-scout'
+  }
+}
+
 function Get-PlanRowsBrowser {
   $rows = New-Object System.Collections.Generic.List[object]
   $names = $script:BrowserSkillNames + $script:BrowserSharedDeps
@@ -116,6 +132,7 @@ function Get-PlanRowsBrowser {
       $dest = Get-SkillDest $override $name
       $rows.Add((New-PlanRowAgent $dest $name $source)) | Out-Null
     }
+    Add-RetiredSearchLinkRow $rows $override
     $rows.Add((New-PlanRowDriver $override)) | Out-Null
     return $rows
   }
@@ -135,6 +152,7 @@ function Get-PlanRowsBrowser {
       $dest = Get-SkillDest $root $name
       $rows.Add((New-PlanRowAgent $dest $name $source)) | Out-Null
     }
+    Add-RetiredSearchLinkRow $rows $root
     $rows.Add((New-PlanRowDriver $root)) | Out-Null
   }
   return $rows
@@ -179,6 +197,7 @@ function Install-BrowserHome {
     try {
       Install-SkillsInto $override $script:RepoRoot $names
       Install-DriverInto $override
+      Remove-RetiredSearchLink $override
     } catch {
       Write-KitDie $_.Exception.Message
     }
@@ -202,6 +221,7 @@ function Install-BrowserHome {
       Install-SkillsInto $destRoot $script:RepoRoot $names
       $linked++
       Install-DriverInto $destRoot
+      Remove-RetiredSearchLink $destRoot
     } catch {
       Write-KitDie $_.Exception.Message
     }

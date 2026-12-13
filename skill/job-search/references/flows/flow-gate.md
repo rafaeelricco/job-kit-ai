@@ -1,4 +1,4 @@
-# Job scout — gate
+# Job search — gate
 
 Every search and extract key present. Missing → Gaps, halt.
 Load `job-profile/references/contracts/contract-geography.md`; it owns residence matching and the separation from authorization.

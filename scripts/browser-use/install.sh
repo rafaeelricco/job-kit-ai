@@ -239,6 +239,20 @@ install_driver_into() {
   fi
 }
 
+plan_retired_search_link() {
+  local dest="$1/job-scout"
+  if is_kit_skill_link "${dest}" "${REPO_ROOT}" job-scout; then
+    printf 'I%sremove old link%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest}"
+  fi
+}
+
+remove_retired_search_link() {
+  local dest="$1/job-scout"
+  if is_kit_skill_link "${dest}" "${REPO_ROOT}" job-scout; then
+    unlink_skill "${dest}" "${REPO_ROOT}" job-scout
+  fi
+}
+
 # plan_rows_browser — rows for the browser channel. No mutation.
 # Args: none. Side effects: none.
 plan_rows_browser() {
@@ -265,6 +279,7 @@ plan_rows_browser() {
         dest="$(skill_dest "${override}" "${name}")"
         plan_row_agent "${dest}" "${name}" "${source}"
       done
+      plan_retired_search_link "${override}"
       plan_row_driver "${override}"
       exit 0
     fi
@@ -283,6 +298,7 @@ plan_rows_browser() {
         dest="$(skill_dest "${root}" "${name}")"
         plan_row_agent "${dest}" "${name}" "${source}"
       done
+      plan_retired_search_link "${root}"
       plan_row_driver "${root}"
     done
   )
@@ -301,6 +317,7 @@ install_browser_home() {
       echo "== override (${override}) =="
       install_skills_into "${override}" "${repo}" "${FORCE}" "${names}" || exit 1
       install_driver_into "${override}" || exit 1
+      remove_retired_search_link "${override}" || exit 1
       echo "Install completed -> ${override}"
       exit 0
     fi
@@ -317,6 +334,7 @@ install_browser_home() {
       if install_skills_into "${dest_root}" "${repo}" "${FORCE}" "${names}"; then
         linked=$((linked + 1))
         install_driver_into "${dest_root}" || exit 1
+        remove_retired_search_link "${dest_root}" || exit 1
       else
         exit 1
       fi

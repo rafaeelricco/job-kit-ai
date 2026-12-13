@@ -1,4 +1,4 @@
-# Job scout — run
+# Job search — run
 
 Needs: a resolved profile and the job-store law (`SKILL.md` loads both). A stop
 in any step below ends the run with nothing written.

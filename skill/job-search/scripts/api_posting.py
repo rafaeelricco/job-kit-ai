@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Posting body and structured facts from one board-API job object.
 
-The API leg of `job-scout/references/flows/flow-extract.md`, and the one reader
+The API leg of `job-search/references/flows/flow-extract.md`, and the one reader
 of Ashby, Greenhouse and Lever job field names: `collect.py` calls `facts` on
 every job it keeps. HTML becomes ordered text that keeps headings, list items,
 links and section order.

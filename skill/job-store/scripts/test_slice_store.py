@@ -107,18 +107,16 @@ class SliceStore(unittest.TestCase):
         self.assertIn("slice_error", result)
 
     def test_live_again_revives(self) -> None:
-        self.write(
-            "e.md",
-            dossier(
-                "E",
-                log=[
-                    "- 2026-09-02 · posting dead: gone — job-scout",
-                    "- 2026-09-03 · posting live again — job-scout",
-                    "- 2026-09-04 · applied via ats — job-apply",
-                ],
-            ),
-        )
-        self.assertEqual(self.files(self.run_slice(select="new")), ["e.md"])
+        for closer, opener in (("job-scout", "job-scout"), ("job-scout", "job-search"),
+                               ("job-search", "job-search")):
+            with self.subTest(closer=closer, opener=opener):
+                log = ["- 2026-09-02 · posting dead: gone — " + closer]
+                self.write("e.md", dossier("E", log=log))
+                self.assertEqual(self.files(self.run_slice(select="new")), [])
+                log.extend(["- 2026-09-03 · posting live again — " + opener,
+                            "- 2026-09-04 · applied via ats — job-apply"])
+                self.write("e.md", dossier("E", log=log))
+                self.assertEqual(self.files(self.run_slice(select="new")), ["e.md"])
 
     def test_closure_after_reopen_kills(self) -> None:
         self.write(

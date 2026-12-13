@@ -7,7 +7,9 @@ CORE_SKILL_NAMES="job-store"
 SKILL_NAMES="job-company-scout job-profile job-match job-stories job-inbox job-humanize job-resume-refine job-resume-review ${CORE_SKILL_NAMES}"
 # Browser-channel skills: same agent homes, installed only by the `browser-use`
 # target, which needs the browser-use CLI to drive a real browser.
-BROWSER_SKILL_NAMES="job-scout job-apply job-prep"
+BROWSER_SKILL_NAMES="job-search job-apply job-prep"
+# Include the retired link only in ownership checks and removal.
+BROWSER_OWNED_NAMES="${BROWSER_SKILL_NAMES} job-scout"
 # Extra names `install browser-use` links beside BROWSER_SKILL_NAMES.
 # Uninstall preserves dependencies used by agents while that channel remains.
 BROWSER_SHARED_DEPS="job-company-scout job-match job-profile job-resume-refine job-humanize captcha-solver ${CORE_SKILL_NAMES}"
@@ -17,7 +19,7 @@ BROWSER_SHARED_DEPS="job-company-scout job-match job-profile job-resume-refine j
 # browser-channel kit link.
 agents_names_for_root() {
   local root="$1" repo="$2" n names=""
-  for n in ${BROWSER_SKILL_NAMES}; do
+  for n in ${BROWSER_OWNED_NAMES}; do
     if is_kit_skill_link "$(skill_dest "${root}" "${n}")" "${repo}" "${n}"; then
       for n in ${SKILL_NAMES}; do
         case " ${BROWSER_SHARED_DEPS} " in

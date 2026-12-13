@@ -41,7 +41,7 @@
      else `current_canon=""`.
    - Also read Aside runtime mirror when that file exists. If its line is
      non-empty and does not resolve to `REPO`, treat it as a conflict even
-     when the host pointer is absent, empty, or already `REPO` — `job-scout`
+     when the host pointer is absent, empty, or already `REPO` — `job-search`
      reads the mirror first; overwriting it is a switch.
    - `current_canon` equals `REPO` and no mirror conflict → if stored `current`
      differs from `REPO`, rewrite host to canonical `REPO`. Then run (7)
@@ -78,7 +78,7 @@
    equivalent). State whether export ran. **Aside will not see this export** —
    dual-home pointers and path-convention cover Aside.
 9. Print `./references/formats/format-next-steps.md` with placeholders filled:
-   - `{{GAPS_LINE}}` — if the fill report has any scout-critical Gaps remaining,
+   - `{{GAPS_LINE}}` — if the fill report has any search-critical Gaps remaining,
      set to a single line:
      `- Resolve remaining Gaps from the fill report: <gap bullets or summary>.`
      If none (or register-existing wrote no tree): set to **empty** (omit the line).
@@ -145,7 +145,7 @@ bash "<KIT_ROOT>/scripts/install.sh" agents`
      absolute command. A partial home is named here, never passed over as
      installed.
    - Browser probe matched no complete home → name each partial home as above,
-     then `Link job-scout, job-apply, and job-prep into your agent homes:
+     then `Link job-search, job-apply, and job-prep into your agent homes:
 bash "<KIT_ROOT>/scripts/install.sh" browser-use`
    - Browser probe matched some homes but not all, or matched a home only
      partially → name each home and the browser skills it is missing, then the
@@ -156,7 +156,7 @@ bash "<KIT_ROOT>/scripts/install.sh" browser-use`
 
    **If unresolved** — probe Aside repo-agnostically first: every
    `$ASIDE_ROOT/<name>/.job-kit` for the Aside skill names this kit ships
-   (`job-company-scout`, `job-scout`, `job-apply`, `job-prep`, `job-resume-refine`, `job-resume-review`,
+   (`job-company-scout`, `job-search`, `job-apply`, `job-prep`, `job-resume-refine`, `job-resume-review`,
    `job-profile`, `job-match`, `job-stories`, `job-inbox`, `job-humanize`,
    `job-store`)
    exists → say Aside skills are already present from some checkout, so the
@@ -174,7 +174,7 @@ bash "<KIT_ROOT>/scripts/install.sh" browser-use`
    > cd job-kit
    > bash scripts/install.sh aside         # Aside skills
    > bash scripts/install.sh agents        # only if coding-agent homes lack job-profile
-   > bash scripts/install.sh browser-use   # job-scout, job-apply, job-prep in coding agents
+   > bash scripts/install.sh browser-use   # job-search, job-apply, job-prep in coding agents
    > # or: bash scripts/install.sh all
    > ```
    >

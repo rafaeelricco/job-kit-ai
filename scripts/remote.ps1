@@ -71,7 +71,7 @@ $script:KitOwnershipFiles = @(
   'scripts\install.sh',
   'scripts\uninstall.sh',
   'skill\job-profile\SKILL.md',
-  'skill\job-scout\SKILL.md'
+  'skill\job-search\SKILL.md'
 )
 
 $script:KitRequiredFiles = $script:KitOwnershipFiles + @(
@@ -149,7 +149,7 @@ Install channels:
   all          Aside + coding agents + browser-use, skipping absent (default)
   agents       Coding agents only (fails when no agent home exists)
   aside        Aside skills (fails when Aside is not set up)
-  browser-use  job-company-scout + job-scout + job-apply + job-prep plus the browser-use driver
+  browser-use  job-company-scout + job-search + job-apply + job-prep plus the browser-use driver
                skill into coding-agent homes (needs an agent home)
   fetch        Refresh the installed release bundle, install no skills
 
@@ -158,7 +158,7 @@ Uninstall:
   uninstall all          Same
   uninstall aside        Aside only
   uninstall agents       Coding agents only
-  uninstall browser-use  job-scout + job-apply + job-prep links, the
+  uninstall browser-use  job-search + job-apply + job-prep links, the
                          browser-use driver skill, the CLI, and its state
                          (never your browser)
 
@@ -222,7 +222,13 @@ function Get-KitPathsMissing {
 
 function Get-KitOwnedMissing {
   param([string]$Dir)
-  return (Get-KitPathsMissing $Dir $script:KitOwnershipFiles)
+  # Existing caches can predate the rename. Still check every path component.
+  $files = $script:KitOwnershipFiles
+  $search = Join-Path $Dir 'skill\job-search'
+  if (-not (Test-Path -LiteralPath $search) -and -not (Test-ReparsePoint $search)) {
+    $files = $files -replace 'job-search', 'job-scout'
+  }
+  return (Get-KitPathsMissing $Dir $files)
 }
 
 function Get-KitCheckoutMissing {

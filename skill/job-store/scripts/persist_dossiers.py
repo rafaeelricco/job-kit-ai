@@ -1,8 +1,8 @@
-"""Write job-scout's dossiers: every fixed step of the dossier schema and the persistence lock.
+"""Write job-search's dossiers: every fixed step of the dossier schema and the persistence lock.
 
 The law is ``references/schemas/schema-dossier.md`` (filename, quoting, posting
 body, re-run rules) and ``references/contracts/contract-persistence.md`` (steps
-1-7). This script is job-scout's only writer of ``scout/jobs/``.
+1-7). This script is job-search's only writer of ``scout/jobs/``.
 
 stdin: ``{"root": <abs Profile root>, "refresh": bool (default false), "rows": [...]}``.
 One row per ``live`` or ``dead`` row that reached gate:
@@ -54,7 +54,8 @@ LOCK_FRESH_SECONDS = 15 * 60
 LOCK_RETRIES = 5
 LOCK_WAIT_SECONDS = 2.0
 LOG_LINE = re.compile(r"^- \d{4}-\d{2}-\d{2} · (.+) — (\S+)$")
-CLOSERS = ("job-scout", "job-prep", "job-apply")
+SEARCH_WRITERS = ("job-search", "job-scout")
+CLOSERS = SEARCH_WRITERS + ("job-prep", "job-apply")
 HEADING = re.compile(r"^( ?)#{1,2}(?=\s|$)")
 ROOT_KEYS = ("root", "refresh", "rows")
 TEXT_KEYS = (
@@ -248,7 +249,7 @@ def latest_closed(tail: List[str]) -> bool:
         event, writer = match.group(1), match.group(2)
         if event.startswith("posting dead:") and writer in CLOSERS:
             return True
-        if event == "posting live again" and writer == "job-scout":
+        if event == "posting live again" and writer in SEARCH_WRITERS:
             return False
     return False
 
@@ -394,7 +395,7 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
         if latest_closed(tail):
             return skipped("already closed")
         reason = one_line(row.get("status_reason") or "")
-        line = "- {0} · posting dead: {1} — job-scout".format(today, reason if reason not in ("", UNKNOWN) else "not printed")
+        line = "- {0} · posting dead: {1} — job-search".format(today, reason if reason not in ("", UNKNOWN) else "not printed")
         name = commit(lock, token, "".join(head + append_log(tail, line)), jobs, found["name"], "")
         return {"outcome": "closed", "path": "scout/jobs/" + name}
     if row.get("eligibility") not in ELIGIBILITY:
@@ -414,7 +415,7 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
     head, tail = split(jobs, found["name"])
     reopened = latest_closed(tail)
     if reopened:
-        tail = append_log(tail, "- {0} · posting live again — job-scout".format(today))
+        tail = append_log(tail, "- {0} · posting live again — job-search".format(today))
     if kept or incompatible:
         fields = found["fields"]
         text = scout_region(row, fields.get("status", ""), fields.get("first_seen", ""), today) + "".join(tail)

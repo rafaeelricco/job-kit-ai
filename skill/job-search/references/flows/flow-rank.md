@@ -1,8 +1,8 @@
-# Job scout — rank
+# Job search — rank
 
 Persist set = `./references/flows/flow-match-gate.md`. Chat lists that set by level (`perfect_fit`, `strong`, `medium`, per `job-match/references/contracts/contract-match.md` "Fit levels"), then `eligibility` `confirmed` before `unknown`; retain stable input order for ties. No other sort.
 
-`# Job Scout · {YYYY-MM-DD} · {n} live · {n} contacts · {n} defects`
+`# Job Search · {YYYY-MM-DD} · {n} live · {n} contacts · {n} defects`
 
 - `live` = persist-set size
 - `contacts` = public email or @handle on those rows

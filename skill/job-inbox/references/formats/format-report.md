@@ -48,4 +48,4 @@ Every `rejected` row that wrote `status:` this run adds one line after
 
 When `## Replies` holds no `interview` and no `offer`:
 
-    Next: /job-scout
+    Next: /job-search

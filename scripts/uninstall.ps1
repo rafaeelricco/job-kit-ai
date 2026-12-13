@@ -19,7 +19,7 @@ $script:KitOwnershipFiles = @(
   'scripts\aside\install.sh',
   'scripts\aside\lib.sh',
   'skill\job-profile\SKILL.md',
-  'skill\job-scout\SKILL.md'
+  'skill\job-search\SKILL.md'
 )
 
 function Show-UninstallUsage {
@@ -31,11 +31,11 @@ Usage: uninstall.ps1                 # interactive menu (console required)
        uninstall.ps1 -h|--help
 
 Targets:
-  aside        Aside skills (job-company-scout, job-scout, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store)
+  aside        Aside skills (job-company-scout, job-search, job-apply, job-prep, job-resume-refine, job-resume-review, job-profile, job-match, job-stories, job-inbox, job-humanize, job-store)
   agents       Coding-agent skills (job-company-scout, job-profile, job-match,
                job-stories, job-inbox, job-humanize,
                job-store, job-resume-refine, job-resume-review)
-  browser-use  Browser skills (job-scout, job-apply, job-prep) in coding-agent homes, plus
+  browser-use  Browser skills (job-search, job-apply, job-prep) in coding-agent homes, plus
                the browser-use driver: its skill, its CLI, its state directory.
                Never a browser app
   profile      Delete profile root(s) + matching profile-root pointer
@@ -240,7 +240,7 @@ function Get-PlanRowsAside {
   $destRoot = Resolve-AsideSkillsRoot
   $rows = New-Object System.Collections.Generic.List[object]
   $rows.Add((New-PlanRow 'H' 'aside' $destRoot)) | Out-Null
-  foreach ($name in $script:AsideSkillNames) {
+  foreach ($name in $script:AsideOwnedNames) {
     $row = New-UninstallAsideSkillRow (Get-SkillDest $destRoot $name) $name 'current'
     if ($row) { $rows.Add($row) | Out-Null }
   }
@@ -250,7 +250,7 @@ function Get-PlanRowsAside {
 function Uninstall-Aside {
   $destRoot = Resolve-AsideSkillsRoot
   Write-Host "== job-kit Aside uninstall for $destRoot =="
-  foreach ($name in $script:AsideSkillNames) {
+  foreach ($name in $script:AsideOwnedNames) {
     Unlink-AsideSkill (Get-SkillDest $destRoot $name) $script:RepoRoot $name
   }
   Write-Host "Uninstall completed for $destRoot"
@@ -317,7 +317,7 @@ function Get-PlanRowsBrowserUse {
 
   if ($override) {
     $rows.Add((New-PlanRow 'H' 'browser-use (override)' $override)) | Out-Null
-    foreach ($name in $script:BrowserSkillNames) {
+    foreach ($name in $script:BrowserOwnedNames) {
       $row = New-UninstallSkillRow (Get-SkillDest $override $name) $name 'current'
       if ($row) { $rows.Add($row) | Out-Null }
     }
@@ -332,7 +332,7 @@ function Get-PlanRowsBrowserUse {
         continue
       }
       $rows.Add((New-PlanRow 'H' "browser-use - $label" $root)) | Out-Null
-      foreach ($name in $script:BrowserSkillNames) {
+      foreach ($name in $script:BrowserOwnedNames) {
         $row = New-UninstallSkillRow (Get-SkillDest $root $name) $name 'current'
         if ($row) { $rows.Add($row) | Out-Null }
       }
@@ -488,7 +488,7 @@ function Uninstall-Agents {
 
 function Unlink-BrowserSkillsFrom {
   param([string]$Root)
-  foreach ($n in $script:BrowserSkillNames) {
+  foreach ($n in $script:BrowserOwnedNames) {
     Unlink-Skill (Get-SkillDest $Root $n) $script:RepoRoot $n
   }
   $agentsOwned = Test-AgentsHomeOwned $Root $script:RepoRoot
@@ -719,7 +719,13 @@ function Get-KitOwnedMissing {
   if ((Test-ReparsePoint $skill) -or -not (Test-Path -LiteralPath $skill -PathType Container)) {
     return 'skill/'
   }
-  foreach ($rel in $script:KitOwnershipFiles) {
+  # Existing caches can predate the rename. Still check every path component.
+  $files = $script:KitOwnershipFiles
+  $search = Join-Path $Dir 'skill\job-search'
+  if (-not (Test-Path -LiteralPath $search) -and -not (Test-ReparsePoint $search)) {
+    $files = $files -replace 'job-search', 'job-scout'
+  }
+  foreach ($rel in $files) {
     $cur = $Dir
     foreach ($part in ($rel -split '\\')) {
       $cur = Join-Path $cur $part
@@ -744,7 +750,7 @@ function Get-LinksOwnedBy {
 
   function script:Add-ScanRoot {
     param([string]$R)
-    foreach ($n in $script:AllSkillNames) {
+    foreach ($n in ($script:AllSkillNames + 'job-scout')) {
       $p = Get-SkillDest $R $n
       $hit = Get-OwnedByRoot $p $n @($Dest, $phys)
       if ($hit) { $found.Add($hit) | Out-Null }
@@ -753,7 +759,7 @@ function Get-LinksOwnedBy {
 
   function script:Add-AsideScanRoot {
     param([string]$R)
-    foreach ($n in $script:AsideSkillNames) {
+    foreach ($n in $script:AsideOwnedNames) {
       $p = Get-SkillDest $R $n
       $hit = Get-OwnedByRoot $p $n @($Dest, $phys)
       if ($hit) { $found.Add($hit) | Out-Null }

@@ -38,23 +38,23 @@ SCHEMA_DOSSIER: Path = (
     harness.SKILL / "job-store" / "references" / "schemas" / "schema-dossier.md"
 )
 FLOW_GATE: Path = (
-    harness.SKILL / "job-scout" / "references" / "flows" / "flow-gate.md"
+    harness.SKILL / "job-search" / "references" / "flows" / "flow-gate.md"
 )
 FLOW_SEARCH: Path = (
-    harness.SKILL / "job-scout" / "references" / "flows" / "flow-search.md"
+    harness.SKILL / "job-search" / "references" / "flows" / "flow-search.md"
 )
 FLOW_EXTRACT: Path = (
-    harness.SKILL / "job-scout" / "references" / "flows" / "flow-extract.md"
+    harness.SKILL / "job-search" / "references" / "flows" / "flow-extract.md"
 )
 FLOW_PERSIST: Path = (
-    harness.SKILL / "job-scout" / "references" / "flows" / "flow-persist.md"
+    harness.SKILL / "job-search" / "references" / "flows" / "flow-persist.md"
 )
 CONTRACT_PERSISTENCE: Path = (
     harness.SKILL / "job-store" / "references" / "contracts" / "contract-persistence.md"
 )
-FLOW_RANK: Path = harness.SKILL / "job-scout" / "references" / "flows" / "flow-rank.md"
+FLOW_RANK: Path = harness.SKILL / "job-search" / "references" / "flows" / "flow-rank.md"
 FLOW_MATCH_GATE: Path = (
-    harness.SKILL / "job-scout" / "references" / "flows" / "flow-match-gate.md"
+    harness.SKILL / "job-search" / "references" / "flows" / "flow-match-gate.md"
 )
 FLOW_PREP: Path = harness.SKILL / "job-prep" / "references" / "flows" / "flow-prep.md"
 CONTRACT_MATCH: Path = (
@@ -67,7 +67,7 @@ FLOW_MUTATE: Path = (
     harness.SKILL / "job-profile" / "references" / "flows" / "flow-mutate.md"
 )
 FLOW_PREFLIGHT: Path = (
-    harness.SKILL / "job-scout" / "references" / "flows" / "flow-preflight.md"
+    harness.SKILL / "job-search" / "references" / "flows" / "flow-preflight.md"
 )
 
 
@@ -340,7 +340,7 @@ class PolicyAgreementTests(unittest.TestCase):
                 )
 
 
-class JobScoutStoreInstructionTests(unittest.TestCase):
+class JobSearchStoreInstructionTests(unittest.TestCase):
     def test_gate_reapplies_date_after_extract(self):
         gate = instruction_text(FLOW_GATE)
         self.assertIn("drop a `jd_date` older than the kit `date_posted` window", gate)
@@ -355,7 +355,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         )
 
     def test_date_posted_window_has_one_home(self):
-        # The window rules themselves live in skill/job-scout/scripts/test_gate_rules.py.
+        # The window rules themselves live in skill/job-search/scripts/test_gate_rules.py.
         self.assertIn("`./scripts/gate_rules.py` `window()`", instruction_text(FLOW_SEARCH))
         self.assertIn("run `./scripts/gate_rules.py`", instruction_text(FLOW_GATE))
 
@@ -371,7 +371,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("location unknown → keep", search)
         self.assertIn("no kit-true flag → keep", search)
         self.assertIn("still collects stored slugs (2)", search)
-        # Slug-from-URL rules (embed `for`, Lever EU) live in skill/job-scout/scripts/test_collect.py.
+        # Slug-from-URL rules (embed `for`, Lever EU) live in skill/job-search/scripts/test_collect.py.
         self.assertIn("passing (1) and (2) as raw urls: the collector derives each tenant", search)
 
     def test_shared_geography_separates_residence_and_authorization(self):
@@ -421,7 +421,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertNotIn("`score`", rank)
 
     def test_gate_eligibility_is_scripted_and_unknown_is_never_dropped(self):
-        # The roll-up itself lives in skill/job-scout/scripts/test_gate_rules.py.
+        # The roll-up itself lives in skill/job-search/scripts/test_gate_rules.py.
         gate = instruction_text(FLOW_GATE)
         self.assertIn("`eligibility` is the value `./scripts/gate_rules.py` returns for the row", gate)
         self.assertIn("never call `geography.py` to decide it", gate)
@@ -503,7 +503,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
 
     def test_equivalent_posting_is_a_gap_not_a_merge_or_log(self):
         schema = instruction_text(SCHEMA_DOSSIER)
-        self.assertIn("scout writes two events, both posting state", schema)
+        self.assertIn("job search writes two events, both posting state", schema)
         self.assertNotIn("| equivalent", schema)
         self.assertNotIn("| first persist", schema)
         scout = instruction_text(FLOW_PERSIST)
@@ -644,7 +644,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("board_api_branch: true", board_api)
         self.assertIn("sort by `first_seen` descending", prep)
         self.assertNotIn("then `first_seen` ascending", prep)
-        self.assertIn("the match level is checked when scout first saves a row", prep)
+        self.assertIn("the match level is checked when job-search first saves a row", prep)
         self.assertIn("can still be queued here; run `/job-match` to re-check fit", prep)
         self.assertNotIn("possible_match", prep)
 
@@ -658,7 +658,7 @@ class JobScoutStoreInstructionTests(unittest.TestCase):
         self.assertIn("carry it through match but never persist it", search)
         self.assertIn("preserve `board_api_branch: true`", search)
         self.assertIn("complete api jd", extract)
-        # Per-ATS field names live in skill/job-scout/scripts/test_api_posting.py.
+        # Per-ATS field names live in skill/job-search/scripts/test_api_posting.py.
         self.assertIn("when `api_facts` is present", extract)
         self.assertIn("run no script per candidate and never look for a raw job object", extract)
         self.assertIn("if `posting_file` is `null`", extract)
