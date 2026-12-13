@@ -29,8 +29,8 @@ leave it disabled.
 
 Ask CV policy after packs and before Stories:
 
-- `adapt_per_vacancy`: **yes (Recommended)** | no. Yes → preserve all roles and
-  bullets, adapt supported Summary and Skills wording, and optionally add
+- `adapt_per_vacancy`: **yes (Recommended)** | no. Yes → keep all roles, select and reorder
+  approved achievements, adapt the Summary and Skills, and optionally add
   role-specific technology lines. Keep within the compiled base's page count
   and check PDF extraction and appearance. No → use the base CV unless the
   caller selects an existing prepared package. Write `true`/`false`.

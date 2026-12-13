@@ -25,14 +25,14 @@ implementations.
 The expected manifest is read from stdin. It is created from the source and
 Facts before compilation; it is never inferred from extracted text. It must
 describe the complete visible inventory expected in the PDF, including
-headings, identity, Summary, role headers, every immutable base bullet,
+headings, identity, Summary, role headers, every selected bullet,
 optional Technologies lines, Skills rows, and education. A base whose name
 line carries a `% headline` comment gets three ordered blocks there: `name`,
 then `headline`, then `identity` for the contact parts. Immutable base
-bullets use stable IDs that remain unchanged across a refinement run. Only
-editable allowed blocks (including `headline`), a bullet block replaced by an
-approved variant, and bullet order inside one role may change between the baseline manifest and a
-per-vacancy manifest.
+bullets use stable IDs that remain unchanged across a refinement run. Apply the verified selection to the source manifest before evaluating the PDF.
+Retain original IDs for swaps, insert approved addition IDs in their own role
+and exclude only recorded omissions. Keep the full baseline for comparison.
+Other changes are limited to editable blocks under the refinement contract.
 
 ## Expected manifest
 

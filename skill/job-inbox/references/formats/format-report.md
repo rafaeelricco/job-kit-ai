@@ -11,9 +11,11 @@ Sections in this order.
 
 `## Summary` — one short paragraph, no table: one count per disposition,
 summing to the candidate count; every company now at `interview` or `offer`;
-and what needs the operator today.
+and what needs the operator today. State which applications this scan
+covered and flag incomplete searches. Treat earlier stages recovered
+after an offer or rejection as historical, never as pending action.
 
-`## Replies` — every `interview`, `offer`, `rejected` row, matched or not,
+`## Replies` — every `human_invite`, `assessment`, `booked`, `completed`, `offer` and `rejected` row, matched or not,
 newest first:
 
     - {company} · {outcome} · {date} · account:{uid} · thread:{tid} · "{clause}"
@@ -30,7 +32,7 @@ line without the date.
 `## Harvest` — one line: `{n} in window · {n} survived filter · {n} bodies fetched ·
 {n} searches truncated`. `noise` is a count here and nowhere else.
 
-`## Written` — `(none)` when nothing was writable, else one row per dossier written:
+`## Written` — `(none)` when nothing was writable, else one row per event written, including unchanged status for log-only events:
 
 | company | title | from | subject | date | was | → | evidence | account | thread |
 
@@ -46,6 +48,6 @@ Every `rejected` row that wrote `status:` this run adds one line after
 
     Exclude: /job-profile search set exclude_companies + "{company}"
 
-When `## Replies` holds no `interview` and no `offer`:
+When `## Replies` holds no actionable event (invitation, assessment, booking or offer):
 
     Next: /job-search

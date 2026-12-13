@@ -100,13 +100,14 @@ banner() {
 # otherwise sail through green — the one thing a test pipeline must never do.
 discover() {
   output=$($PY -m unittest discover -s tests -p "$1" 2>&1)
-  status=$?
+  # Preserve the caller's cumulative status across the lint suites.
+  discover_status=$?
   echo "${output}"
   if echo "${output}" | grep -q "^Ran 0 tests"; then
     echo "test.sh: stage '$1' collected no tests — missing or unmatched file" >&2
     return 1
   fi
-  return "${status}"
+  return "${discover_status}"
 }
 
 # --- unit ------------------------------------------------------------------

@@ -57,10 +57,15 @@ the option meaning other, not listed, or prefer not to say; none → rule 7.
 
 ## Derived answers
 
-- Years of experience, only for an ask with no skill or domain qualifier:
+- A full-time, technology, discipline or domain minimum requires a fact
+  with that same scope. Never derive it from total career years or assume
+  every position was full-time. Without an explicit duration apply rule 3,
+  then rule 7. Check the final CV wording against the same scope. An
+  unsupported statement in a CV must be corrected or that file withheld.
+- Years of experience, only for an ask with no such qualifier:
   run `job-match/scripts/years.py` (launcher per
   `job-match/references/flows/flow-match.md` **score**) on every role's `date`
-  in `data/experiences.yml`. `years: null` → the count is unavailable, never
+  in `data/experiences.yml`. Unparsed dates or `years: null` → the count is unavailable, never
   0, and the field follows rule 7. An ask qualified by a role title
   (`as a software engineer`) passes only the roles whose `position` names that
   title. An ask qualified by a skill or domain (`of Python`, `leading teams`)

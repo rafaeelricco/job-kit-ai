@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from typing import List
 
+import application_history
 import persist_dossiers
 from persist_dossiers import (
     LOCK_RETRIES, MARKER, evidence_ok, format_posting, head_lines, lock_name, neutralize, persist_payload,
@@ -52,6 +53,7 @@ Old body.
 > an application record
 """
 TAIL = EXISTING[EXISTING.index(MARKER):]
+UNSUBMITTED = EXISTING.replace("status: applied", "status: new").replace(TAIL, MARKER + "\n")
 STUB = """---
 company: "Acme Corp"
 title: "Software Engineer"
@@ -344,15 +346,40 @@ Remote, anywhere in Canada.
         result = self.one({"url": URL, "status": "live", "eligibility": "unknown"})
         self.assertEqual(result, {"url": URL, "outcome": "skipped", "reason": "not in persist set"})
 
-    def test_folded_url_moves_the_dossier(self):
+    def test_fold_keeps_confirmed_application_and_delivery_under_original_url(self):
         self.put("a.md", EXISTING)
+        application_history.run(dict(root=self.root, action="record", url=URL, applied="2026-11-03",
+                                     upload="file", cv_version="v3", cv_sha256="a" * 64))
+        result = self.one(live(url=OTHER_URL, folded_from=URL))
+        self.assertEqual(result["outcome"], "stopped")
+        self.assertIn("confirmed application", result["reason"])
+        self.assertEqual(self.names(), ["a.md"])
+        self.assertEqual(self.text("a.md"), EXISTING)
+        sync = application_history.run(dict(root=self.root, action="sync"))
+        self.assertEqual((sync["count"], sync["written"], sync["gaps"]), (1, False, []))
+        recorded, = application_history.run(dict(root=self.root, action="lookup", url=URL))["matches"]
+        self.assertEqual(recorded["cv_sha256"], "a" * 64)
+
+    def test_fold_preserves_confirmed_log_even_after_status_changes(self):
+        prior = EXISTING.replace("status: applied", "status: rejected").replace("via ats", "via ats · was dropped")
+        self.put("a.md", prior)
+        row = {"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"}
+        for refresh in (False, True):
+            with self.subTest(refresh=refresh):
+                self.assertEqual(self.one(row, refresh=refresh)["outcome"], "stopped")
+                self.assertEqual(self.text("a.md"), prior)
+
+    def test_folded_url_moves_the_dossier_without_a_confirmed_log(self):
+        log = "- 2026-11-03 · applied via ats — job-apply"
+        tail = MARKER + "\n\n> " + log + "\n- 2026-11-04 · submit unconfirmed: ambiguous result — job-apply\n"
+        self.put("a.md", UNSUBMITTED.replace("Old body.", log).replace(MARKER + "\n", tail))
         result = self.one(live(url=OTHER_URL, folded_from=URL))
         self.assertEqual((result["outcome"], result["path"]), ("updated", "scout/jobs/a.md"))
         self.assertNotIn("fold_pair", result)
         text = self.text("a.md")
         self.assertIn('url: "{0}"'.format(OTHER_URL), text)
-        self.assertIn("status: applied\nfirst_seen: 2026-11-01\n", text)
-        self.assertTrue(text.endswith(TAIL))
+        self.assertIn("status: new\nfirst_seen: 2026-11-01\n", text)
+        self.assertTrue(text.endswith(tail))
         self.assertEqual(self.names(), ["a.md"])
 
     def test_folded_url_with_both_dossiers_names_the_pair(self):
@@ -370,15 +397,15 @@ Remote, anywhere in Canada.
         self.assertEqual(self.sleeps, [])
 
     def test_folded_refresh_row_out_of_the_set_moves_the_url_and_keeps_the_body(self):
-        self.put("a.md", EXISTING)
+        self.put("a.md", UNSUBMITTED)
         result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"}, refresh=True)
         self.assertEqual((result["outcome"], result["path"]), ("touched", "scout/jobs/a.md"))
-        moved = EXISTING.replace(URL, OTHER_URL).replace("last_seen: 2026-11-02", "last_seen: 2026-12-06")
+        moved = UNSUBMITTED.replace(URL, OTHER_URL).replace("last_seen: 2026-11-02", "last_seen: 2026-12-06")
         self.assertEqual(self.text("a.md"), moved)
         self.assertEqual(validate(self.text("a.md")), [])
 
     def test_folded_unkept_row_that_reopens_moves_the_url(self):
-        closed = EXISTING + "- 2026-11-04 · posting dead: gone — job-scout\n"
+        closed = UNSUBMITTED + "- 2026-11-04 · posting dead: gone — job-scout\n"
         self.put("a.md", closed)
         result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"})
         self.assertEqual((result["outcome"], result["reopened"]), ("touched", True))
@@ -386,10 +413,10 @@ Remote, anywhere in Canada.
         self.assertNotIn(URL, self.text("a.md"))
 
     def test_folded_unkept_row_in_an_ordinary_search_moves_only_the_url(self):
-        self.put("a.md", EXISTING)
+        self.put("a.md", UNSUBMITTED)
         result = self.one({"url": OTHER_URL, "folded_from": URL, "status": "live", "eligibility": "unknown"})
         self.assertEqual(result, {"url": OTHER_URL, "outcome": "touched", "path": "scout/jobs/a.md", "reopened": False})
-        self.assertEqual(self.text("a.md"), EXISTING.replace(URL, OTHER_URL))
+        self.assertEqual(self.text("a.md"), UNSUBMITTED.replace(URL, OTHER_URL))
         self.assertEqual(validate(self.text("a.md")), [])
 
     def test_folded_unkept_row_with_both_dossiers_in_an_ordinary_search_is_skipped(self):

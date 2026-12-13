@@ -111,8 +111,11 @@ map with these Prep-specific behaviors:
   posting. Stage resolved values for the offline plan and package only. A plan
   is written only for an ad that read this run.
 - Apply's CV rule 0 does not apply to Prep, including explicit `<dossier>`
-  queues. Start at shared rule 1, which chains `job-resume-refine`; its PDF is
-  this plan's `cv`. Shared rule 2 or 3 → `cv` is that path.
+  queues. Read the prior matching plan's selection before replacing it.
+  Follow shared §2, including experiment selection before rule 1. An assigned
+  base uses rule 3. Otherwise start at rule 1. The resulting PDF is this plan's `cv`.
+  Preserve the shared selection metadata in `plan.json` under `selection`.
+  Look up history read-only. Never record a submission or upload in Prep.
 - Record every field the form asks except the CV upload control as a
   `fields[]` row per `./references/schemas/schema-plan.md`, which owns
   `source` and how `cv` represents the upload. Compose no free

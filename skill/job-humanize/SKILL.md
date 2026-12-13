@@ -26,7 +26,7 @@ verbatim stays as written.
 
 | Surface    | Register | In                                 | Out                                                           |
 | ---------- | -------- | ---------------------------------- | ------------------------------------------------------------- |
-| summary    | written  | Summary sentences 1 and 3          | sentence 2, bullets, Skills tokens, rest of `.tex`            |
+| summary    | written  | Entire supported Summary           | bullets, Skills tokens, rest of `.tex`                        |
 | script     | spoken   | Opener and timed speech blocks     | `Do not say`, Gaps, numbers list, headings                    |
 | experience | written  | S.T.A.R.T. bullets                 | `position`, tech tags, Gaps, each bullet's `**Label** —` lead |
 | letter     | written  | letter prose and free-text answers | the question text, lines the CONTRACT marks verbatim          |

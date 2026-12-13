@@ -1,6 +1,6 @@
 # ResumeEvidence v1
 
-Read-only diagnostic shared by job-match and job-resume-review. It never changes scoring inputs or ResumeGuidance v1.
+Read-only diagnostic shared by job-match, job-resume-review and job-resume-refine. It never changes scoring inputs or ResumeGuidance v1.
 
 The caller owns a trusted case:
 

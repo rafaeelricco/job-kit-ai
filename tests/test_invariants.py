@@ -488,7 +488,7 @@ class JobSearchStoreInstructionTests(unittest.TestCase):
     def test_tailored_resume_version_gates_leftover_reuse(self):
         refine = harness.SKILL / "job-resume-refine" / "references"
         report = instruction_text(refine / "formats" / "format-report.md")
-        self.assertIn("cv: v2 · headline", report)
+        self.assertIn("cv: v3 · headline", report)
         inputs = instruction_text(
             harness.SKILL
             / "job-apply"
@@ -496,10 +496,15 @@ class JobSearchStoreInstructionTests(unittest.TestCase):
             / "contracts"
             / "contract-application-inputs.md"
         )
-        self.assertIn("and a `cv: v2` line", inputs)
+        self.assertIn("and a `cv: v3` line", inputs)
         contract = instruction_text(refine / "contracts" / "contract-refine.md")
         self.assertIn("never print a per-skill or per-discipline", contract)
-        self.assertNotIn("no pool selection", contract)
+        self.assertIn("cv_guard.py", inputs)
+        self.assertIn("direct url without a dossier", inputs)
+        self.assertIn("cv_achievements[]", contract)
+        self.assertIn("contract-resume-evidence.md", contract)
+        self.assertIn("target_sha256", report)
+        self.assertNotIn("sentence 2 is byte-for-byte", contract)
 
     def test_equivalent_posting_is_a_gap_not_a_merge_or_log(self):
         schema = instruction_text(SCHEMA_DOSSIER)

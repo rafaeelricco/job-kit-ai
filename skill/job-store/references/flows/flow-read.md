@@ -71,3 +71,10 @@ rows never seen live have no dossier.
 Job Search admission follows `job-search/references/flows/flow-match-gate.md`:
 the reviewed match level must be `perfect_fit`, `strong`, or `medium`
 (`job-match/references/contracts/contract-match.md` "Fit levels").
+
+## Application history
+
+For application history or outcome reports, load
+`job-store/references/contracts/contract-history.md` and use the read-only
+report. A missing dossier does not erase its submission. Before any authorized
+dossier cleanup, follow that contract's sync procedure.
