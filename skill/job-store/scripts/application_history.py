@@ -163,10 +163,9 @@ def scout(root):
     return directory
 
 
-def scan(directory, rows, gaps, archive=False):
+def scan(directory, rows, gaps, pending, archive=False):
     jobs = directory / "jobs"
     seen = set()
-    pending = []
     folders = (jobs, jobs / ".trash")
     for folder in folders:
         if not folder.exists():
@@ -186,9 +185,13 @@ def scan(directory, rows, gaps, archive=False):
                     seen.add(key)
                 rows.setdefault(key, row)
             pending.extend((path.name, *event) for event in events)
+    return seen
 
+
+def bind_events(rows, pending, gaps):
     # Look across the entire history, including attempts in other dossiers.
     by_url = {}
+    previous = {(key[0], event, when) for key, row in rows.items() for event, when in row["events"].items()}
     for key in rows:
         by_url.setdefault(key[0], []).append(key)
     for filename, url, when, event, matched in pending:
@@ -201,14 +204,13 @@ def scan(directory, rows, gaps, archive=False):
             candidates = [key for key in by_url.get(url, []) if key[1] <= when]
             # Keep an existing legacy binding when a later sync imports
             # another attempt. Never guess which attempt a message concerns.
-            if any(rows[k]["events"].get(event) == when for k in candidates):
+            if (url, event, when) in previous:
                 continue
             if len(candidates) != 1:
                 gaps.append({"file": filename, "reason": f"{event} on {when}: no unique submission"})
                 continue
             key, = candidates
         add_event(rows[key], event, when)
-    return seen
 
 
 def lookup(rows, args, gaps=()):
@@ -370,11 +372,13 @@ def run(args):
     try:
         rows = read_history(path)
         gaps = []
-        seen = scan(directory, rows, gaps)
+        pending = []
+        seen = scan(directory, rows, gaps, pending)
         if "archive" in args:
             archive = scout(args["archive"])
             require(archive != directory and (archive / "jobs").is_dir(), "expected separate archive with scout/jobs")
-            scan(archive, rows, gaps, archive=True)
+            scan(archive, rows, gaps, pending, archive=True)
+        bind_events(rows, pending, gaps)
         result = {"gaps": gaps}
         if action in ("record", "outcome"):
             key = normalize(text(args.get("url"))), day(args.get("applied"))

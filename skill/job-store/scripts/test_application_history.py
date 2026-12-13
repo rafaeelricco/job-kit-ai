@@ -95,6 +95,23 @@ eligibility: confirmed
         self.assertEqual(file.read_bytes(), original)
         self.assertEqual(list((other / "scout").iterdir()), [other / "scout" / "jobs"])
 
+    def test_bind_active_events_after_loading_archive_regardless_of_log_order(self):
+        archive = self.root.parent / "archive"
+        self.job(root=archive)
+        matched = event("2026-01-10", "human_invite", APPLIED)
+        ambiguous = event("2026-01-10", "human_invite").replace("thread:thread", "thread:other")
+        for pending in ([matched, ambiguous], [ambiguous, matched]):
+            self.job(log="\n".join([LOG.replace(APPLIED, "2026-01-03"), *pending]))
+            preview = self.call("sync", archive=str(archive), dry_run=True)
+            self.assertEqual(preview["count"], 2)
+            self.assertEqual(len(preview["gaps"]), 1)
+            self.assertIn("no unique submission", preview["gaps"][0]["reason"])
+        self.job(log=LOG.replace(APPLIED, "2026-01-03") + "\n" + matched)
+        self.assertFalse(self.call("sync", archive=str(archive))["gaps"])
+        first, second = self.call("lookup", url=URL)["matches"]
+        self.assertEqual(first["events"], {"human_invite": "2026-01-10"})
+        self.assertEqual(second["events"], {})
+
     def test_recent_trash_preserves_confirmed_submission_without_live_dossier(self):
         path = self.job()
         trash = path.parent / ".trash"
