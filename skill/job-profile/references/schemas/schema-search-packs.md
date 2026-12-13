@@ -132,5 +132,5 @@ qualify. Market qualification follows the configured scope and
 A company can be relevant to the profile while its market status
 remains pending or rejected, and vice versa.
 
-Job Scout consumes packs only. Discovery research never authorizes a job
+Job Search consumes packs only. Discovery research never authorizes a job
 candidate or substitutes for evidence from an individual posting.

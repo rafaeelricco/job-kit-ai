@@ -127,7 +127,7 @@ Both must pass before gap report / next-steps:
 
 ```text
 ### Gaps
-- <scout-critical only>: missing from SoT | needs operator | blocker skipped
+- <search-critical only>: missing from SoT | needs operator | blocker skipped
 ### Filled
 - <file>: <one-line what was written>
 ### Packs

@@ -3,7 +3,7 @@
 This flow is entered only from an explicit `/job-company-scout` invocation or
 a direct request to discover companies or boards. That request authorizes web
 research, discovery history, and changes to discovery-owned inputs. It never
-authorizes `/job-scout`, `/job-apply`, contacting companies, sending messages,
+authorizes `/job-search`, `/job-apply`, contacting companies, sending messages,
 or scheduling future work.
 
 Write-set: `data/search_packs.yaml`, its per-publication
@@ -245,5 +245,5 @@ pagination. Relay every command in a publication summary's `enable_commands`
 verbatim; each names a disabled pack that received this run's board row or
 careers route. The first run is a baseline: newly observed does not mean newly
 founded, launched, or published. End with the affected enabled ids, in deck
-order, as an exact `/job-scout <id>…` command; if none are enabled, say so
+order, as an exact `/job-search <id>…` command; if none are enabled, say so
 without suggesting an unselected run. Do not start it.

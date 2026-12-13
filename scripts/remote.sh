@@ -36,7 +36,7 @@ Install channels:
   all          Aside + coding agents + browser-use, skipping absent (default)
   aside        Aside only, macOS (fails off macOS, or when Aside is not set up)
   agents       Coding agents only (fails when no agent home exists)
-  browser-use  job-company-scout + job-scout + job-apply + job-prep plus the browser-use driver
+  browser-use  job-company-scout + job-search + job-apply + job-prep plus the browser-use driver
                skill into coding-agent homes (needs an agent home), driven by
                the local browser-use CLI over your own browser
   fetch        Refresh the installed bundle, install no skills
@@ -46,7 +46,7 @@ Uninstall:
   uninstall all          Same
   uninstall aside        Aside only
   uninstall agents       Coding agents only
-  uninstall browser-use  job-scout + job-apply + job-prep links, the
+  uninstall browser-use  job-search + job-apply + job-prep links, the
                          browser-use driver skill, the CLI, and its state
                          (never your browser)
 
@@ -99,7 +99,7 @@ scripts/aside/install.sh scripts/aside/lib.sh
 scripts/install.sh
 scripts/uninstall.sh
 skill/job-profile/SKILL.md
-skill/job-scout/SKILL.md"
+skill/job-search/SKILL.md"
 
 # Full layout expected after fetch / before install: ownership files plus every
 # skill this revision ships. Post-fetch validation uses this set so an invalid
@@ -164,7 +164,7 @@ LICENSE"
 # symlink); prints nothing when every path is a regular file under a real
 # `skill/` directory. Rejects a symlink at any path component because Bash
 # `test -f`/`-d` follow intermediate links, which would accept a tarball where
-# e.g. `skill/job-scout` is mode-`120000` while the leaf `SKILL.md` is a
+# e.g. `skill/job-search` is mode-`120000` while the leaf `SKILL.md` is a
 # regular file.
 # Side effects: none.
 kit_paths_missing() {
@@ -202,7 +202,14 @@ kit_paths_missing() {
 }
 
 # kit_owned_missing DIR — pre-fetch / purge ownership (older bundles pass).
-kit_owned_missing() { kit_paths_missing "$1" "${KIT_OWNERSHIP_FILES}"; }
+kit_owned_missing() {
+  # Only an existing cache can use the pre-rename layout. Keep the full path checks.
+  local files="${KIT_OWNERSHIP_FILES}"
+  if [ ! -e "$1/skill/job-search" ] && [ ! -L "$1/skill/job-search" ]; then
+    files="${files/job-search/job-scout}"
+  fi
+  kit_paths_missing "$1" "${files}"
+}
 
 # kit_checkout_missing DIR — full post-fetch / pre-install layout.
 kit_checkout_missing() { kit_paths_missing "$1" "${KIT_REQUIRED_FILES}"; }

@@ -1,6 +1,6 @@
 ---
 name: job-profile
-description: "Create, register, or edit a job-search profile. Use when the user runs /job-profile, asks to scaffold a profile, show search config, change positions or packs, resolve Profile root, or what is missing for scout."
+description: "Create, register, or edit a job-search profile. Use when the user runs /job-profile, asks to scaffold a profile, show search config, change positions or packs, resolve Profile root, or what is missing for /job-search."
 argument-hint: "[root | show | gaps | cv | continue fill [<field>] | search set … | packs [list|enable|disable|formulations|location|add|remove] … | card refresh | cv set … | qa <add|answer|remove|ingest> …]"
 ---
 
@@ -30,7 +30,7 @@ Do not read `scout/jobs/*.md`.
 Skill-local files: `./references/**`, `./scripts/geography.py` and its bundled
 `./scripts/geography.json`.
 
-When the operator asks to find jobs / scout openings, hand off `job-scout`, then
+When the operator asks to find jobs / scout openings, hand off `job-search`, then
 end this skill.
 When the operator asks to discover companies or find employer boards, hand off
 `job-company-scout`, then end this skill without doing research here.
@@ -47,7 +47,7 @@ Load each additional reference only when that flow names it.
 - Invent salary, visa, sponsorship, EOR, relocation, employers, skills, or numbers
 - Network scrape / session harvest of LinkedIn (user-handed export **file** is OK as SoT)
 - Generate a CV PDF or LaTeX
-- Run job-scout or job-apply
+- Run job-search or job-apply
 - Edit a non-empty or donor profile on the Init path
 - Run an installer from under the profile tree. Kit install is the kit directory's
   `scripts/install.sh`.

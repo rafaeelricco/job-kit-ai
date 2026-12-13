@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The fixed gate drops and the eligibility verdict of `job-scout/references/flows/flow-gate.md`.
+"""The fixed gate drops and the eligibility verdict of `job-search/references/flows/flow-gate.md`.
 
 Work-model, `search_in`, and `exclude_hire_from` drops stay with the model. The model
 also reads the JD for `include` / `exclude` labels and the `authorization` answer;

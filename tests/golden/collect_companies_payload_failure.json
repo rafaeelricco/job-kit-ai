@@ -1,5 +1,5 @@
 {
-  "script": "skill/job-scout/scripts/collect_companies.py",
+  "script": "skill/job-search/scripts/collect_companies.py",
   "stdin": {
     "state": "/tmp/x.json"
   },

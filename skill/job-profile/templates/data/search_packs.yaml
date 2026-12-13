@@ -1,5 +1,5 @@
-# Where job-scout searches: one pack per site.
-# Read by job-scout. Absent → scout stops.
+# Define one search pack per site.
+# Read by job-search. Required to start a search.
 #
 #   id                Unique name. Packs run in file order.
 #
@@ -13,7 +13,7 @@
 #   enabled           false → kept in the file but skipped. Absent → true.
 #
 #   location          keep-only → the site's location filter is not used;
-#                     scout filters results itself. Only you set this.
+#                     job-search filters results itself. Only you set this.
 #
 #   route_required    true → the site can only be searched through route.
 #

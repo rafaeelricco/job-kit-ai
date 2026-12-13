@@ -70,6 +70,10 @@ plan_rows_aside() {
       dest="$(skill_dest "${dest_root}" "${name}")"
       plan_row_aside "${dest}" "${name}" "${source}" "${repo}"
     done
+    dest="${dest_root}/job-scout"
+    if is_kit_owned "${dest}" "${repo}" job-scout; then
+      printf 'I%sremove old skill%s%s\n' "${ROW_FS}" "${ROW_FS}" "${dest}"
+    fi
   )
 }
 
@@ -87,6 +91,9 @@ install_aside() {
       exit 1
     fi
     install_skills_into "${dest_root}" "${repo}" "${FORCE}" || exit 1
+    if is_kit_owned "${dest_root}/job-scout" "${repo}" job-scout; then
+      unlink_skill "${dest_root}/job-scout" "${repo}" job-scout || exit 1
+    fi
   )
 }
 

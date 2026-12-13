@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every posting on every board of a `kind: board` route, filtered by title and date.
 
-The board leg of `job-scout/references/flows/flow-search.md`. No caps: every
+The board leg of `job-search/references/flows/flow-search.md`. No caps: every
 slug list is read, every slug GET, every item kept that passes title, listed and
 date. Lists are http(s) URLs or absolute file paths (the flow resolves
 Profile-root paths). A Lever EU host is skipped, never sent to api.lever.co.

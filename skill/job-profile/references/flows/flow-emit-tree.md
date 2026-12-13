@@ -50,7 +50,7 @@ stubs, and may place `cv/en-us-resume.pdf`.
 It must not write any path outside the emitted layout (`data/`, `cv/`,
 root README). Re-run this leak gate after fill.
 
-`job-scout` persist creates `scout/` under Profile root at first run. It is not
+`job-search` persist creates `scout/` under Profile root at first run. It is not
 emitted here and never a Gap; this flow neither creates nor reads it.
 
 Gaps allowlist: `./references/flows/flow-fill.md`. Handoff: `./references/flows/flow-activate.md` step 9.

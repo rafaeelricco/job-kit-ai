@@ -272,7 +272,7 @@ Remote, anywhere in Canada.
     def test_dead_row_appends_one_closure(self):
         self.put("a.md", EXISTING)
         self.assertEqual(self.one(dead()), {"url": URL, "outcome": "closed", "path": "scout/jobs/a.md"})
-        closure = "- 2026-12-06 · posting dead: This job is no longer available — job-scout\n"
+        closure = "- 2026-12-06 · posting dead: This job is no longer available — job-search\n"
         self.assertEqual(self.text("a.md"), EXISTING.replace(
             "— job-apply\n", "— job-apply\n" + closure))
         self.assertEqual(self.one(dead()), {"url": URL, "outcome": "skipped", "reason": "already closed"})
@@ -281,7 +281,7 @@ Remote, anywhere in Canada.
     def test_dead_row_with_blank_cells_and_no_log(self):
         self.put("a.md", EXISTING[:EXISTING.index(MARKER)] + MARKER + "\n")
         self.assertEqual(self.one(dead(status_reason="—"))["outcome"], "closed")
-        self.assertTrue(self.text("a.md").endswith(MARKER + "\n\n- 2026-12-06 · posting dead: not printed — job-scout\n"))
+        self.assertTrue(self.text("a.md").endswith(MARKER + "\n\n- 2026-12-06 · posting dead: not printed — job-search\n"))
         self.assertEqual(self.one(dead(url=OTHER_URL)), {"url": OTHER_URL, "outcome": "skipped", "reason": "no dossier"})
 
     def test_live_after_dead_reopens(self):
@@ -289,7 +289,7 @@ Remote, anywhere in Canada.
         self.put("a.md", closed)
         result = self.one(live())
         self.assertEqual((result["outcome"], result["reopened"]), ("updated", True))
-        self.assertIn("- 2026-11-20 · posting dead: http 404 — job-prep\n- 2026-12-06 · posting live again — job-scout\n\n> an application record\n", self.text("a.md"))
+        self.assertIn("- 2026-11-20 · posting dead: http 404 — job-prep\n- 2026-12-06 · posting live again — job-search\n\n> an application record\n", self.text("a.md"))
 
     def test_unkept_live_row_reopens_without_rewriting(self):
         self.put("a.md", EXISTING + "- 2026-11-20 · posting dead: http 404 — job-scout\n")
@@ -298,7 +298,16 @@ Remote, anywhere in Canada.
         text = self.text("a.md")
         self.assertIn("Old body.", text)
         self.assertIn("last_seen: 2026-12-06", text)
-        self.assertTrue(text.endswith("— job-scout\n- 2026-12-06 · posting live again — job-scout\n"))
+        self.assertTrue(text.endswith("— job-scout\n- 2026-12-06 · posting live again — job-search\n"))
+
+    def test_search_reopen_prevents_duplicate_across_rename(self):
+        for writer in ("job-scout", "job-search"):
+            with self.subTest(writer=writer):
+                history = ("- 2026-11-20 · posting dead: gone — job-scout\n"
+                           "- 2026-11-21 · posting live again — " + writer + "\n")
+                self.put("a.md", EXISTING + history)
+                self.assertFalse(self.one(live())["reopened"])
+                self.assertTrue(self.text("a.md").endswith(history))
 
     def test_incompatible_rewrites_existing_and_creates_nothing(self):
         row = live(eligibility="incompatible")

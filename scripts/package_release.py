@@ -18,6 +18,11 @@ CACHE_DIRS = {"__pycache__", ".cache", ".pytest_cache", ".mypy_cache", ".ruff_ca
               "node_modules", ".git", ".github"}
 
 
+# Older remote installers check the old filename before running the new installer.
+# This archive-only notice has no skill frontmatter or install-channel entry.
+SEARCH_NOTICE = "skill/job-scout/SKILL.md"
+
+
 def build_release(version: str, output: Path) -> None:
     """Package tracked runtime files, using the tag as the version source."""
     if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version) is None:
@@ -57,6 +62,9 @@ def build_release(version: str, output: Path) -> None:
         if source.is_symlink():
             raise ValueError("runtime file must not be a symlink: " + name)
         files.append(("job-kit/" + name, source.read_bytes(), int(mode, 8) & 0o777))
+
+    if any(name == "job-kit/skill/job-search/SKILL.md" for name, _, _ in files):
+        files.append(("job-kit/" + SEARCH_NOTICE, b"This skill moved to /job-search.\n", 0o644))
 
     version_bytes = (version + "\n").encode("utf-8")
     files.append(("job-kit/VERSION", version_bytes, 0o644))

@@ -31,7 +31,8 @@ JOB_FACT_KEYS = (
 )
 POSTING = "## Posting"
 LOG_LINE = re.compile(r"^- \d{4}-\d{2}-\d{2} · (.+) — (\S+)$")
-CLOSERS = ("job-scout", "job-prep", "job-apply")
+SEARCH_WRITERS = ("job-search", "job-scout")
+CLOSERS = SEARCH_WRITERS + ("job-prep", "job-apply")
 
 
 def posting(lines: List[str]) -> Optional[str]:
@@ -60,7 +61,7 @@ def dead_by_log(lines: List[str]) -> bool:
         event, writer = match.group(1), match.group(2)
         if event.startswith("posting dead:") and writer in CLOSERS:
             return True
-        if event == "posting live again" and writer == "job-scout":
+        if event == "posting live again" and writer in SEARCH_WRITERS:
             return False
     return False
 

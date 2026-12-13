@@ -1,4 +1,4 @@
-# Job scout — extract
+# Job search — extract
 
 For every candidate, retain the complete JD in run-local context: Match reads
 it, and persist writes it as the dossier's `## Posting`

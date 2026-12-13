@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Yearly USD pay from a posting's printed salary phrase, and the profile pay floor.
 
-The one pay rule (`job-scout/references/flows/flow-gate.md`). Period factors are
+The one pay rule (`job-search/references/flows/flow-gate.md`). Period factors are
 the job-apply ones (`contract-screening.md` "Salary period"): hour 2080, day 260,
 week 52, month 12. Currencies convert through `rates.json` beside this script.
 

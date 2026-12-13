@@ -1,4 +1,4 @@
-# Job scout — persist set
+# Job search — persist set
 
 Input: `status=live` rows that passed `./references/flows/flow-gate.md`.
 Every input row proceeds to Match below.
@@ -11,7 +11,7 @@ Only kept rows enter the ranked list.
 Resolve the installed `job-match` skill root and derive CandidateProfile once
 per `job-match/references/schemas/schema-state.md`. Use
 `job-match/references/flows/flow-score.md` for extraction, the required language
-filter, matching, scoring, and review. The scout gate already applied the
+filter, matching, scoring, and review. The search gate already applied the
 eligibility filters.
 
 Use the row's complete run-local `posting` body from the extract step, with

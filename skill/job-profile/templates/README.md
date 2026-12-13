@@ -1,6 +1,6 @@
 # Profile
 
-Canonical facts for **job-scout** (list-only scout; passes login gates to list)
+Canonical facts for **job-search** (lists jobs and can sign in to view them)
 and **job-apply** (queue → package → clear walls → submit → record),
 read back with **job-match list** (read-only). Later lifecycle status from mail is **job-inbox**.
 Skills live in **job-kit**, not in this tree.
@@ -12,7 +12,7 @@ Skills live in **job-kit**, not in this tree.
 | `data/`         | Canonical YAML about you. Edit here first.                                                                                                                                      |
 | `data/stories/` | One markdown file per interview story; frontmatter is read by job-apply, job-stories, job-resume-refine, and job-resume-review, the body is not                                 |
 | `cv/`           | The base resume PDF plus its LaTeX source                                                                                                                                       |
-| `scout/`        | Written by job-scout; `status:` and Application-log records by job-apply and job-inbox; read by job-match list: `jobs/` per-job dossiers (`{first_seen}-{company}--{title}.md`) |
+| `scout/`        | Written by job-search; `status:` and Application-log records by job-apply and job-inbox; read by job-match list: `jobs/` per-job dossiers (`{first_seen}-{company}--{title}.md`) |
 
 `data/` may mix `.yaml` and `.yml`. `data/stories/` holds markdown files with
 YAML frontmatter.
@@ -44,7 +44,7 @@ roots stay active until the tree is deleted.
 1. Run `/job-profile`; it asks every user-owned field, then plans every
    write for one approval. Source values and defaults require explicit
    confirmation, edits, or skips.
-2. Review Gaps in the fill report; fix any empty fields scout needs.
+2. Review Gaps in the fill report; fill in any fields required by `/job-search`.
 3. The compiled CV PDF goes in `cv/`; name it in `data/cvs.yaml` `base` (set via
    `/job-profile cv set`). Set `adapt_per_vacancy` there too. With no `base`,
    job-apply attaches `cv/en-us-resume.pdf`.
@@ -58,7 +58,7 @@ roots stay active until the tree is deleted.
 ## Rules
 
 - Facts are read from files, never recalled from chat memory.
-- job-scout is list-only (never apply/message/connect). It may use an existing
+- job-search is list-only (never apply/message/connect). It may use an existing
   session; account creation, signup terms, passwords, and verification remain
   operator actions. job-apply queues postings, fills the form from Facts, prints
   the package it will record, then clears what the form puts in the path —

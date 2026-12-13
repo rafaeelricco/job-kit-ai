@@ -1,11 +1,11 @@
 # Job store — persistence lock
 
-Shared filesystem transaction for job-scout, job-prep, job-apply, and job-inbox.
+Shared filesystem transaction for job-search, job-prep, job-apply, and job-inbox.
 Dossier shape, ownership, and writer-specific mutations live in
 `job-store/references/schemas/schema-dossier.md`.
 
-job-scout's write is `job-store/scripts/persist_dossiers.py`, which performs
-steps 1–7; scout never performs them by hand.
+job-search's write is `job-store/scripts/persist_dossiers.py`, which performs
+steps 1–7. Never perform them by hand.
 
 1. Resolve `scout/jobs` through its deepest existing ancestor. STOP unless its
    physical path remains under canonical Profile root; only then create it.

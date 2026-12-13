@@ -1,5 +1,5 @@
-# What job-scout searches for, and the facts job-apply answers forms with.
-# Read by job-scout, job-match, job-apply, job-profile, job-resume-refine.
+# Search preferences and the facts job-apply uses to fill out forms.
+# Read by job-search, job-match, job-apply, job-profile, job-resume-refine.
 #
 #   work_model               remote, hybrid, onsite (true | false).
 #
@@ -26,8 +26,8 @@
 #                            direct_contractor, local_employment (Yes | No),
 #                            contractor_entity (free text).
 #
-#   salary_expectations.*    min (lowest pay you accept; scout drops postings
-#                            whose highest pay is below it), target (what you
+#   salary_expectations.*    min (lowest pay you accept, checked by the
+#                            application queue), target (what you
 #                            ask for), each {currency, monthly, annual} with
 #                            annual = monthly × 12; bonus, equity.
 #
@@ -40,7 +40,7 @@
 #                            boxes are always ticked.
 #
 # Empty means unknown. Never invent a value.
-# Scout stops on any key not listed here.
+# Job Search stops on any key not listed here.
 
 work_model:
   remote: false
@@ -62,7 +62,7 @@ positions: [] # confirm target role slugs; empty → Gap until set
 seniority: [] # empty → any level
 
 location:
-  search_in: [] # markets to search, or worldwide; empty → scout STOP until set
+  search_in: [] # markets to search, or worldwide; required by job-search
   exclude_hire_from: [] # hire-from places to drop (e.g. Brazil); empty → none
 exclude_companies: [] # company names to drop at search and gate, slug-compared; empty → none
 

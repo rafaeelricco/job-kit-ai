@@ -17,8 +17,8 @@ fetch or a write.
 | where                          | vocabulary                                                    | owner                            |
 | ------------------------------ | ------------------------------------------------------------- | -------------------------------- |
 | frontmatter `status:`          | `new` `applied` `rejected` `interview` `offer` `dropped`      | operator / job-apply / job-inbox |
-| log tail (posting-state lines) | live, or dead-by-log (below)                                  | job-scout / job-prep / job-apply |
-| frontmatter `eligibility:`     | `confirmed` `incompatible` `unknown` (absent key = `unknown`) | job-scout                        |
+| log tail (posting-state lines) | live, or dead-by-log (below)                                  | job-search / job-prep / job-apply |
+| frontmatter `eligibility:`     | `confirmed` `incompatible` `unknown` (absent key = `unknown`) | job-search                        |
 
 Never answer a lifecycle question from posting state, or a posting question from
 `status:`. A dossier stores no score; never score a dossier yourself.
@@ -39,8 +39,9 @@ marker (schema-dossier "Log grammar") and the body is left as it was, so
 re-reads bump `last_seen`, so it stays at the last live sighting.
 
 Scan top-level `- ` log lines **bottom-up** for the latest posting-state line: a
-`posting dead: …` event whose `{writer}` is `job-scout`, `job-prep`, or
-`job-apply`, or a `posting live again` event whose `{writer}` is `job-scout`.
+`posting dead: …` event whose `{writer}` is `job-search`, `job-prep`, or
+`job-apply`, or a `posting live again` event whose `{writer}` is `job-search`.
+Treat historical `job-scout` signatures as `job-search` for both events.
 Every `applied via …` line, every `submit unconfirmed …` line,
 and every `— job-inbox` / `— operator` line are not posting state however last
 they sit. Blockquoted text and table rows inside an application record are quoted
@@ -67,6 +68,6 @@ Join and re-find on normalized `url` only, normalizing the stored value too (sch
 "Filename") is the create day and does not track `last_seen`; a `-2` suffix means
 two dossiers share one base, told apart only by `url`. `uncertain` rows and `dead`
 rows never seen live have no dossier.
-Scout admission follows `job-scout/references/flows/flow-match-gate.md`:
+Job Search admission follows `job-search/references/flows/flow-match-gate.md`:
 the reviewed match level must be `perfect_fit`, `strong`, or `medium`
 (`job-match/references/contracts/contract-match.md` "Fit levels").

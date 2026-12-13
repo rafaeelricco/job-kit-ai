@@ -1,5 +1,5 @@
 # Your skills, grouped. Order matters: earlier skills count as stronger.
-# Read by job-apply, job-match, job-scout, job-resume-refine.
+# Read by job-apply, job-match, job-search, job-resume-refine.
 # data/skills-by-company.yml, when present, adds per-employer skills.
 #
 #   primary[]               Main programming languages. A "pick one" form

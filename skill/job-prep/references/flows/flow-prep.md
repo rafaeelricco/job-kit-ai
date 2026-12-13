@@ -51,8 +51,8 @@ Otherwise glob `scout/jobs/`, read each dossier per
 `job-store/references/flows/flow-read.md`, and keep those that are
 apply-eligible per `job-store/references/flows/flow-queue.md` (clause 5 is the
 Skipped outcome below, not a drop) and with no valid current plan. The match level
-is checked when scout first saves a row (`job-scout/references/flows/flow-match-gate.md`)
-and is never stored. A `/job-scout refresh` that re-scores a row `low` or
+is checked when job-search first saves a row (`job-search/references/flows/flow-match-gate.md`)
+and is never stored. A `/job-search refresh` that re-scores a row `low` or
 `insufficient_info` leaves it `status: new`, so it can still be queued here; run
 `/job-match` to re-check fit before prepping. `--channel` keeps only that
 `channel`. `--ats` additionally keeps only a dossier whose `url` host

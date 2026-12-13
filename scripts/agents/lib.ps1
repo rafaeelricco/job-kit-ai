@@ -14,7 +14,8 @@ $script:SkillNames = @(
   'job-resume-refine',
   'job-resume-review'
 ) + $script:CoreSkillNames
-$script:BrowserSkillNames = @('job-scout', 'job-apply', 'job-prep')
+$script:BrowserSkillNames = @('job-search', 'job-apply', 'job-prep')
+$script:BrowserOwnedNames = $script:BrowserSkillNames + 'job-scout'
 $script:BrowserSharedDeps = @(
   'job-company-scout',
   'job-match',
@@ -298,7 +299,7 @@ function Get-AgentsNamesForRoot {
     [Parameter(Mandatory = $true)][string]$Root,
     [Parameter(Mandatory = $true)][string]$Repo
   )
-  foreach ($n in $script:BrowserSkillNames) {
+  foreach ($n in $script:BrowserOwnedNames) {
     if (Test-KitSkillLink (Get-SkillDest $Root $n) $Repo $n) {
       $out = New-Object System.Collections.Generic.List[string]
       foreach ($name in $script:SkillNames) {

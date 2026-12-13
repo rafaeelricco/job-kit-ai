@@ -60,6 +60,10 @@ function Get-PlanRowsAside {
     $dest = Get-SkillDest $destRoot $name
     $rows.Add((New-PlanRowAside $dest $name $source)) | Out-Null
   }
+  $old = Get-SkillDest $destRoot 'job-scout'
+  if (Test-AsideKitOwned $old $script:RepoRoot 'job-scout') {
+    $rows.Add((New-PlanRow 'I' 'remove old skill' $old)) | Out-Null
+  }
   return $rows
 }
 
@@ -70,6 +74,10 @@ function Install-Aside {
     Write-KitDie "Aside skills parent missing: $parent`n  Install Aside Browser and sign in first (expected under ~/.aside)."
   }
   Install-AsideSkillsInto $destRoot $script:RepoRoot $script:Force
+  $old = Get-SkillDest $destRoot 'job-scout'
+  if (Test-AsideKitOwned $old $script:RepoRoot 'job-scout') {
+    Unlink-AsideSkill $old $script:RepoRoot 'job-scout'
+  }
 }
 
 function Invoke-AsidePlan {
