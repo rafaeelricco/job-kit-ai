@@ -14,9 +14,9 @@ fetch or a write.
 
 ## Two different words spelled `status`
 
-| where                          | vocabulary                                                    | owner                            |
-| ------------------------------ | ------------------------------------------------------------- | -------------------------------- |
-| frontmatter `status:`          | `new` `applied` `rejected` `interview` `offer` `dropped`      | operator / job-apply / job-inbox |
+| where                          | vocabulary                                                    | owner                             |
+| ------------------------------ | ------------------------------------------------------------- | --------------------------------- |
+| frontmatter `status:`          | `new` `applied` `rejected` `interview` `offer` `dropped`      | operator / job-apply / job-inbox  |
 | log tail (posting-state lines) | live, or dead-by-log (below)                                  | job-search / job-prep / job-apply |
 | frontmatter `eligibility:`     | `confirmed` `incompatible` `unknown` (absent key = `unknown`) | job-search                        |
 

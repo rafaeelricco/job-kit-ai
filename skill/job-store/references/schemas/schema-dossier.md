@@ -79,7 +79,7 @@ Conclusions job-search draws from the posting and the profile, stored in frontma
 
 | key                    | value                                                                                                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eligibility`          | `confirmed` \| `incompatible` \| `unknown`, gate-derived once (`job-search/references/flows/flow-gate.md`); absent reads as `unknown`                                                                                                  |
+| `eligibility`          | `confirmed` \| `incompatible` \| `unknown`, gate-derived once (`job-search/references/flows/flow-gate.md`); absent reads as `unknown`                                                                                                 |
 | `eligibility_evidence` | the one hire-from sentence `eligibility` was derived from, quoted verbatim from `## Posting` and collapsed to one line; `—` when none is printed. `job-store/scripts/persist_dossiers.py` refuses a value that is not in `## Posting` |
 | `salary`               | the printed pay phrase, verbatim; `—` when none is printed. Keep printed `salary` as an application fact; queue clause 7 feeds it to `job-store/scripts/pay.py`                                                                       |
 | `incomplete`           | `true` only: the body is a `job-apply` stub, not a full `## Posting`. Absent = complete                                                                                                                                               |
@@ -105,11 +105,11 @@ event when the ad reads dead at their own read step, with their own writer
 suffix; `job-apply` alone also writes the pending event after an ambiguous
 submit:
 
-| Event   | Line                                                                                             |
-| ------- | ------------------------------------------------------------------------------------------------ |
+| Event   | Line                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------- |
 | closure | `- {date} · posting dead: {status_reason \| not printed} — {job-search \| job-prep \| job-apply}` |
 | reopen  | `- {date} · posting live again — job-search`                                                      |
-| pending | `- {date} · submit unconfirmed: {reason} — job-apply`                                            |
+| pending | `- {date} · submit unconfirmed: {reason} — job-apply`                                             |
 
 Posting-state lines are closure and reopen only, each only from the writers its
 row names; `submit unconfirmed` is not.
@@ -127,18 +127,18 @@ bump `last_seen` on refresh or record a reopen as described below.
 
 Opening `---` through the ownership marker = scout-owned, rewritten each run. Below the marker belongs to operator / `job-prep` / `job-apply` / `job-inbox`; `status:` in frontmatter to operator / `job-apply` / `job-inbox`.
 
-| On re-run                                                                                  | Do                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Same normalized `url` exists                                                               | Rewrite scout-owned body; bump `last_seen`; keep `first_seen` **and the existing filename**                                                                                    |
-| `status:` already set                                                                      | Never touch it — not even back to `new`                                                                                                                                        |
-| Ownership marker / log tail                                                                | Append below the marker; never rewrite or reorder existing log/application lines                                                                                               |
-| Row now `dead`                                                                             | Append a log line unless the latest posting-state line is already a closure; set no status; leave the body                                                                     |
-| Row now `eligibility: incompatible`                                                        | Existing file: rewrite the scout-owned body so the row reads `incompatible`; set no status. No file: create nothing                                                            |
-| Row `live` again after dead                                                                | Append a reopen log line; set no status; rewrite the body as normal                                                                                                            |
+| On re-run                                                                                   | Do                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Same normalized `url` exists                                                                | Rewrite scout-owned body; bump `last_seen`; keep `first_seen` **and the existing filename**                                                                                    |
+| `status:` already set                                                                       | Never touch it — not even back to `new`                                                                                                                                        |
+| Ownership marker / log tail                                                                 | Append below the marker; never rewrite or reorder existing log/application lines                                                                                               |
+| Row now `dead`                                                                              | Append a log line unless the latest posting-state line is already a closure; set no status; leave the body                                                                     |
+| Row now `eligibility: incompatible`                                                         | Existing file: rewrite the scout-owned body so the row reads `incompatible`; set no status. No file: create nothing                                                            |
+| Row `live` again after dead                                                                 | Append a reopen log line; set no status; rewrite the body as normal                                                                                                            |
 | Row's URL folded at extract from `A` to `B` (`job-search/references/flows/flow-extract.md`) | Only `A` exists → stop on a confirmed `job-apply` log. Else change URL and keep filename, `first_seen`, `status`, and log. Both exist → update `B` only. Name both under Gaps. |
-| No file yet                                                                                | Create with `status: new`                                                                                                                                                      |
-| File has `incomplete: true` and the row is `live`                                          | Treat as existing: fill `## Posting`, drop `incomplete`; keep `status:`, `first_seen`, filename, and log                                                                       |
-| File has `incomplete: true` and the row is `dead`                                          | Append the closure log line; leave body and flag                                                                                                                               |
+| No file yet                                                                                 | Create with `status: new`                                                                                                                                                      |
+| File has `incomplete: true` and the row is `live`                                           | Treat as existing: fill `## Posting`, drop `incomplete`; keep `status:`, `first_seen`, filename, and log                                                                       |
+| File has `incomplete: true` and the row is `dead`                                           | Append the closure log line; leave body and flag                                                                                                                               |
 
 For a live row that reaches these rules, append a reopen if the latest
 posting-state line from `job-search`, `job-prep` or `job-apply` was a closure.
