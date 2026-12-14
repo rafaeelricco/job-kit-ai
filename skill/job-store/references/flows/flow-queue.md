@@ -19,6 +19,14 @@ A dossier is apply-eligible when every clause holds, first failure named:
 Before checking any row, a `pay.py` exit 1 stops the queue: name the
 `pay_error` and fix via `/job-profile`. No row passes clause 7 on a stop.
 
+Clause 5 also checks durable history. Load
+`job-store/references/contracts/contract-history.md` and run `lookup` with
+the URL, company and title. A nonempty `matches` or `siblings` stops every
+invocation, including direct retries. Print `Already applied {applied} · {url}`.
+A lookup error stops the queue. Report gaps, and hold rows whose history
+cannot be checked. Never discard a historical submission because its dossier
+disappeared.
+
 Clause 5 is the only company+title comparison in the kit; identity stays the
 normalized `url`. A caller may state a retry exception for clause 3 or a
 proceed exception for clause 5 that covers only a `new` sibling; a sibling that

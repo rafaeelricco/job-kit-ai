@@ -32,35 +32,68 @@ ad reads and the caller handles that wall separately.
 
 ## 2. CV rules 1–3
 
-Read `data/cvs.yaml`: `adapt_per_vacancy` (absent means `true`) and `base`.
-Apply evaluates its own rule 0 before these shared rules; Prep starts at rule
+Read `data/cvs.yaml` once. `adapt_per_vacancy` defaults to true. Apply checks
+prepared rule 0 first, even with tailoring disabled. Prep starts here. Only
+the refinement skill compiles LaTeX. Select a readable PDF, never its source.
 
-1. The chosen file must open as a PDF. Never author LaTeX, compile, or carry a
-   `.tex` file.
+Use the canonical URL after redirects per the dossier schema as `target`.
+For a saved job use its filename minus `.md` as `slug`. For an unsaved URL use
+`job-resume-refine/scripts/cv_guard.py` with JSON stdin `action` = `target`
+and `target` = normalized URL. Use only the returned `adhoc_slug`.
+Use read-only discovery (§3) to identify a file control or a channel accepting
+attachments. On confirmed platform-only or no-file paths skip refinement,
+use rule 3 for a local plan reference and label actual delivery separately.
+If the control is hidden behind the next step, provision a CV as usual.
 
-1. `adapt_per_vacancy` is true and the dossier's frontmatter `status:` is
-   `new` → print `Chained job-resume-refine · {filename}` and spawn one
-   isolated child:
+Before choosing a PDF, load `job-store/references/contracts/contract-history.md`.
+For a new selection use its read-only `select` action. Supply the final live
+company and title, canonical URL, channel, stored eligibility (absent →
+`unknown`), `data/job_search.yaml` positions in order, `adapt_per_vacancy`
+and the optional `cv_experiment` and `cv_experiment_cold_job_boards` settings.
+Set `accepts_file` only on positive evidence. A hidden or unknown upload
+control cannot enter the comparison.
 
-       Load the job-resume-refine skill and obey it end-to-end.
-       Argument: {filename}
+Set `job_board` true only for a verified public job-board listing with an ATS
+application, including an ATS reached from that listing. Use the actual source
+pack and posting. A form or ATS domain alone cannot prove this. Private leads,
+recruiter contact, direct messages, referrals and uncertain origins do not
+qualify for the board default. Supply `outreach` and `referral` independently
+when the operator or application evidence establishes them. An exception or
+conflict overrides the default, using `unknown` if unresolved. Omit an
+unspecified flag so the configured default can apply. Never use these tracking
+values to fill a form or save an answer.
 
-   Use one argument, always. Take its PDF only when the child printed
-   `verdict: **PASS**` and exactly one
-   `scout/applications/{slug}/*_Resume.pdf` opens as a PDF. `{slug}` is
-   `{filename}` minus `.md`, never rebuilt from company and title. Any other
-   child outcome, including `refinement is off`, produces no PDF for this
-   rule.
+Use the returned `arm`, `role_family`, `outreach`, `referral` and `reason`.
+Carry the seed privately as `experiment` only for an assigned arm, else null.
+Keep the original assignment on fallback. For a matching existing plan,
+including re-preparation and stale PDF recovery, retain its original assignment
+without another draw. A legacy plan remains unassigned. Never transfer an
+assignment to a different employer. Resolve identity conflicts before continuing.
+Never submit another application for comparison.
 
-1. Rule 1 produced no PDF and `adapt_per_vacancy` is true → a leftover
-   `scout/applications/{slug}/*_Resume.pdf` whose `match-report.md` prints
-   `verdict: **PASS**` and a `cv: v2` line. A leftover without that line was
-   tailored under an older contract and produces no PDF for this rule.
+An assigned `base` goes directly to rule 3 and is not a fallback. For `v3`
+or `none`, follow the usual CV rules. Outside the experiment, tailoring stays
+enabled when configured. An assignment never overrides eligibility, duplicate
+checks, factual safety, digest binding or submission approval.
 
-1. `base` under `cv/`; absent, unreadable, or empty →
-   `cv/en-us-resume.pdf`.
-
-If the selected file is not a readable PDF, the caller skips the posting.
+1. When tailoring is enabled and either the saved dossier is `new` or the
+   readable posting is a direct URL without a dossier, use exactly one
+   argument, the filename or the landed URL respectively. Print
+   `Chained job-resume-refine · {argument}`. Run `job-resume-refine` end to
+   end in an isolated child when available, otherwise inline with the same
+   checks. A fresh result needs its printed PASS and verification below.
+   Resume this caller after the refinement step.
+2. If enabled and rule 1 yielded no PDF, a previous package for this same
+   target needs `verdict: **PASS**` and a `cv: v3` line. For both rules run
+   `job-resume-refine/scripts/cv_guard.py` with JSON stdin `action` = `verify`,
+   `directory` = absolute `scout/applications/{slug}`, and the same `target`.
+   Require exit 0, matching current URL, one readable returned PDF, matching
+   extraction hash and both modes passing. Check current facts and bans
+   before reuse. Never reuse on a factual conflict, unsafe claim, stale ad
+   requirements, or an ambiguous target. Keep the verified SHA-256 through upload.
+3. Use `base` under `cv/`; absent, unreadable or empty → `cv/en-us-resume.pdf`.
+   If unreadable skip the posting. Record the reason for every fallback.
+   A known factual conflict in the base disqualifies that PDF too.
 
 ## 3. Form discovery and screening map
 

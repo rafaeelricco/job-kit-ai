@@ -1,4 +1,5 @@
 """One test per Bullet variant rule moved out of contract-refine.md."""
+import copy
 import io
 import json
 import unittest
@@ -112,6 +113,209 @@ class VariantTests(unittest.TestCase):
         out = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO("[]")), redirect_stdout(out):
             self.assertEqual(variants.main(), 2)
+
+
+class EvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.role = copy.deepcopy(ROLE)
+        self.bullets = self.role["bullets"]
+        self.data = {
+            "roles": [self.role, OTHER], "tasks": [],
+            "required_terms": ["billing", "portal"],
+            "evidence": {"schema_version": 1, "target": "posting:1", "requirements": []},
+        }
+
+    def task(self, name, support, *items):
+        self.data["tasks"].append(name)
+        sources = []
+        for entry in items:
+            origin = "profile" if "company" in entry else "cv"
+            key = entry.setdefault("source_id", origin + ":" + entry.get("id", str(len(sources))))
+            sources.append({"origin": origin, "id": key, "text": entry["visible"],
+                            "location": key, "kind": "achievement"})
+        row = {"requirement_id": name, "support": support,
+               "sources": sources, "source_ids": [s["id"] for s in sources]}
+        self.data["evidence"]["requirements"].append(row)
+        return row
+
+    def library(self, text):
+        entry = dict(variant(visible=text), id="acme-extra")
+        del entry["replaces"]
+        self.data["achievements"] = [entry]
+        return entry
+
+    def test_new_partial_before_repeated_direct_then_keyword_tiebreak(self):
+        self.task("scope", "partial", self.bullets[2])
+        self.task("delivery", "direct", self.bullets[0], self.bullets[1])
+        result = variants.select(self.data)
+        self.assertEqual(result["order"], [["acme-1", "acme-3", "acme-2"], ["beta-1"]])
+        self.assertEqual(result["coverage"][0], {
+            "requirement_id": "scope", "support": "partial", "block_ids": ["acme-3"]})
+        self.assertEqual(result["omitted"], [])
+
+    def test_priority_then_stable_order_for_ties(self):
+        self.task("first", "direct", self.bullets[1], self.bullets[2])
+        self.task("second", "direct", self.bullets[0])
+        self.assertEqual(variants.select(self.data)["order"][0], ["acme-2", "acme-1", "acme-3"])
+
+    def test_choose_complementary_variant_even_with_fewer_hits(self):
+        repeated = variant()
+        fresh = dict(variant(visible="Built tools to reconcile payments."), source_id="profile:fresh")
+        self.data["variants"] = [repeated, fresh, variant(visible="React billing portal.")]
+        self.task("delivery", "direct", repeated, self.bullets[1])
+        self.task("domain", "direct", fresh)
+        result = variants.select(self.data)
+        self.assertEqual(result["swaps"], [{"block_id": "acme-1", "variant": 1}])
+        self.assertEqual(result["skipped"], [{"variant": 0, "reason": "outranked"},
+                                             {"variant": 2, "reason": "no_gain"}])
+
+    def test_swap_cannot_erase_a_cited_task(self):
+        self.data["variants"] = [variant()]
+        self.task("work", "direct", self.bullets[0])
+        self.task("other", "direct", self.data["variants"][0])
+        result = variants.select(self.data)
+        self.assertEqual(result["swaps"], [])
+        self.assertIsNone(result["coverage"][1]["support"])
+
+    def test_add_only_for_new_proof_and_cap_only_when_requested(self):
+        extra = self.library("Assessed risk for new suppliers.")
+        self.task("design", "direct", self.bullets[2])
+        self.task("risk", "partial", extra)
+        result = variants.select(self.data)
+        self.assertEqual(result["additions"], [{"block_id": "acme-extra", "achievement": 0}])
+        self.assertEqual(len(result["order"][0]), 4)
+        self.role["budget"] = 2
+        result = variants.select(self.data)
+        self.assertEqual(result["order"], [["acme-3", "acme-extra"], ["beta-1"]])
+        self.assertEqual(result["omitted"], [{"block_id": "acme-1", "reason": "budget"},
+                                             {"block_id": "acme-2", "reason": "budget"}])
+        self.role["budget"] = 1
+        with self.assertRaisesRegex(ValueError, "budget"):
+            variants.select(self.data)
+
+    def test_approved_tex_escapes_compare_as_visible_literals(self):
+        raw = r"Built React \& TypeScript tools that cut errors by 20\%."
+        self.role["verified_numbers"] = ["20"]
+        extra = self.library("Built React & TypeScript tools that cut errors by 20%.")
+        source = self.task("tools", "direct", extra)["sources"][0]
+        source["text"] = raw
+        self.assertEqual(variants.select(self.data)["additions"][0]["block_id"], extra["id"])
+        self.assertEqual(source["text"], raw)
+        extra["visible"] = extra["visible"].replace("tools", "services")
+        with self.assertRaisesRegex(ValueError, "exact achievement"):
+            variants.select(self.data)
+
+    def test_formatted_profile_text_matches_visible_addition_and_swap(self):
+        for kind in ("addition", "swap"):
+            with self.subTest(kind=kind):
+                case = EvidenceTests()
+                case.setUp()
+                visible = "Built React & TypeScript tools for billing."
+                raw = r"Built \textbf{\emph{React} \& TypeScript} tools for billing."
+                if kind == "addition":
+                    item = case.library(visible)
+                else:
+                    item = variant(visible=visible)
+                    case.data["variants"] = [item]
+                source = case.task("tools", "direct", item)["sources"][0]
+                source["text"] = raw
+                result = variants.select(case.data)
+                self.assertEqual(len(result[kind + "s"]), 1)
+                self.assertEqual(source["text"], raw)
+                item["visible"] = visible.replace("billing", "operations")
+                with self.assertRaisesRegex(ValueError, "exact achievement"):
+                    variants.select(case.data)
+
+    def test_formatting_does_not_hide_commands_or_missing_braces(self):
+        entry = self.library("Built React tools for billing.")
+        source = self.task("tools", "direct", entry)["sources"][0]
+        for raw in (r"Built \unknown{React} tools for billing.", r"Built \textbf{React tools for billing.",
+                    r"Built \textbf{React} tools for \emph{a different client}."):
+            source["text"] = raw
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "exact achievement"):
+                variants.select(self.data)
+
+    def test_redundant_addition_skipped(self):
+        extra = self.library("Implemented billing portal features.")
+        self.task("work", "direct", self.bullets[1], extra)
+        self.assertEqual(variants.select(self.data)["additions"], [])
+
+    def test_no_bullet_list_has_no_item_macro_for_additions(self):
+        self.role["bullets"] = []
+        extra = self.library("Implemented billing portal features.")
+        self.task("work", "direct", extra)
+        result = variants.select(self.data)
+        self.assertEqual(result["order"], [[], ["beta-1"]])
+        self.assertEqual(result["skipped"], [{"achievement": 0, "reason": "unmapped"}])
+
+    def test_mixed_skill_and_work_citations_never_credit_the_skill(self):
+        row = self.task("design", "direct", self.bullets[2], self.bullets[0])
+        row["sources"][1]["kind"] = "skill"
+        with self.assertRaisesRegex(ValueError, "achievement"):
+            variants.select(self.data)
+        del self.bullets[0]["source_id"]
+        self.assertEqual(variants.select(self.data)["coverage"][0]["block_ids"], ["acme-3"])
+
+    def test_shared_source_id_cannot_refer_to_two_texts(self):
+        self.task("design", "direct", self.bullets[2])
+        second = self.task("scope", "partial", self.bullets[2])
+        second["sources"][0]["text"] = "Another achievement."
+        with self.assertRaisesRegex(ValueError, "conflicting source"):
+            variants.select(self.data)
+
+    def test_unresolved_task_no_credit_retain_role_and_one_bullet(self):
+        self.role["budget"] = 1
+        self.task("unknown", "unresolved")
+        result = variants.select(self.data)
+        self.assertEqual(result["order"], [["acme-1"], ["beta-1"]])
+        self.assertEqual(result["coverage"], [{"requirement_id": "unknown",
+                                               "block_ids": [], "support": None}])
+
+    def test_library_cannot_borrow_base_or_other_role_numbers(self):
+        extra = self.library("Served 40 merchants across three markets.")
+        extra["spelled_numbers"] = ["3"]
+        self.task("markets", "direct", extra)
+        self.data["verified_numbers"] = ["40", "3"]
+        self.data["roles"][1] = dict(OTHER, verified_numbers=["40", "3"])
+        for numbers in ([], ["3"], ["40"]):
+            self.role["verified_numbers"] = numbers
+            self.assertEqual(variants.select(self.data)["skipped"][0]["reason"], "unverified_number")
+        self.role["verified_numbers"] = ["40", "3"]
+        self.assertTrue(variants.select(self.data)["additions"])
+
+    def test_approved_library_subject_to_all_safety_checks(self):
+        extra = self.library("Led supplier audits.")
+        self.task("lead", "direct", extra)
+        for changes, reason in (({"date": "2023"}, "unmapped"), ({"process_count": True}, "process_count"),
+                                ({}, "never_say")):
+            self.data["achievements"] = [dict(extra, **changes)]
+            self.data["never_say"] = ["Led"] if not changes else []
+            self.assertEqual(variants.select(self.data)["skipped"], [{"achievement": 0, "reason": reason}])
+
+    def test_inconsistent_sources_and_task_lists_fail_closed(self):
+        row = self.task("work", "direct", self.bullets[0])
+        for invalid in ([], "work", ["work", "work"], ["absent"], [1]):
+            with self.assertRaises(ValueError):
+                variants.select(dict(self.data, tasks=invalid))
+        for field, value in (("kind", "skill"), ("origin", "profile"),
+                             ("text", "Different work."), ("id", "unknown")):
+            old = row["sources"][0][field]
+            row["sources"][0][field] = value
+            with self.assertRaises(ValueError):
+                variants.select(self.data)
+            row["sources"][0][field] = old
+        for budget in (None, True, 0, -1, 1.5):
+            self.role["budget"] = budget
+            with self.assertRaisesRegex(ValueError, "budget"):
+                variants.select(self.data)
+
+    def test_missing_evidence_never_silently_enables_keyword_swaps(self):
+        self.data["variants"] = [variant()]
+        del self.data["evidence"]
+        out = io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(json.dumps(self.data))), redirect_stdout(out):
+            self.assertEqual(variants.main(), 2)
+        self.assertIn("error", json.loads(out.getvalue()))
 
 
 if __name__ == "__main__":

@@ -34,56 +34,61 @@ reported — they do not write `status:`.
 
 ## Outcome
 
-Exactly one per thread, from the **fetched body** of one **inbound** message.
+Read each fetched inbound message, oldest first. Quote the exact clause
+that establishes each dated event. A subject, snippet, calendar widget,
+quoted prior message or outbound reply alone proves nothing. Require a
+unique application and receipt on or after its submission. If several
+applications could fit, skip and report the ambiguity.
 
-1. Full thread body fetched. Snippet, subject, sender name are not a body.
-2. Verdict quotes one clause from that body — the words that fired it.
-3. Clause from a message the operator **received**. Outbound → `skip`.
-   Calendar or "click to confirm" chrome is not evidence.
+For `human_invite`, require a matching application ID or an explicit reference
+to applying for that role in the inbound body or an earlier fetched inbound
+message in the same thread. A company domain or exact title alone is
+insufficient. Skip unsolicited sourcing, networking chats and descriptions
+of a possible future interview such as “if shortlisted, we will invite you.”
+A request to choose a time for a live screen qualifies when tied to the submission.
 
-Several stages in one thread — pick, in order:
+| Outcome        | Evidence for this application                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `human_invite` | Explicit invitation to schedule or attend a live conversation with a recruiter, hiring manager or team, even if sent by a scheduler |
+| `assessment`   | Take-home, coding test, automated screen, recorded video or AI interview without a live interviewer                                 |
+| `booked`       | Confirmed time for a live interview, not an availability request                                                                    |
+| `completed`    | Explicit confirmation that a live interview took place                                                                              |
+| `offer`        | Explicit employment offer                                                                                                           |
+| `rejected`     | Decline, role filled, moving forward with others, including declines that retain the CV                                             |
+| `ack`          | Receipt, under review or application viewed                                                                                         |
+| `noise`        | Harvest-filtered alert, newsletter or unrelated mail                                                                                |
+| `skip`         | No reliable verdict, missing body, ambiguous stage or insufficient match                                                            |
 
-1. Among inbound firing `interview`, `offer`, or `rejected`, the **newest**.
-2. Else `ack`, when any inbound fires it.
-3. Else `skip`.
-
-| Outcome     | `status:` write | Fires when the inbound message                                           |
-| ----------- | --------------- | ------------------------------------------------------------------------ |
-| `ack`       | none            | confirms receipt, under review, or application viewed                    |
-| `interview` | `interview`     | asks to schedule, screen, meet, or complete a take-home for _this role_  |
-| `offer`     | `offer`         | states an offer, compensation, or start date for _this role_             |
-| `rejected`  | `rejected`      | declines, not moving forward, role filled, other candidates              |
-| `noise`     | none            | alerts, newsletters, social, spray-recruiter mail naming no tracked role |
-| `skip`      | none            | match not unique or not strong, or no inbound message fires an outcome   |
-
-Ghosting is not `rejected`; "we'll keep your CV" beside a decline is. Take-home
-or "quick chat about this role" → `interview`, not `ack`. `noise` is the only
-bodyless verdict, and only for mail the harvest filter dropped — survivor with
-no body → `skip`.
+Keep the first evidence per outcome per thread. A later rejection does not
+erase an earlier invitation. Never infer a human invitation from a test,
+booking or completed call, attendance from a past slot, or a rejection from
+silence. Log both test and invitation only with independent evidence for each.
+Only harvest noise may be classified without a fetched body.
 
 ## Transition
 
-Frontmatter `status:` moves forward, or not at all.
+Frontmatter `status:` moves forward only. Process events in date order.
 
-```
-applied   → interview | offer | rejected   (ack: stay)
-interview → offer | rejected               (further interview mail: stay)
-offer     → rejected                       (counter / detail mail: stay)
-rejected  → interview is skip
-dropped   → none
-new       → none from mail
-```
+- `applied` → `interview` for `human_invite`, `booked` or `completed`.
+  A further such event at `interview` is log-only.
+- `assessment` is log-only at `applied` or `interview`.
+- `applied` or `interview` → `offer` for an offer.
+- `applied`, `interview` or `offer` → `rejected` for a decline.
+- At `offer` or `rejected`, append a missed `human_invite`, `assessment`,
+  `booked` or `completed` as log-only if it strictly predates the logged
+  offer or rejection establishing the current status for that same submission.
+  An earlier offer may likewise be logged at `rejected`. Keep status unchanged.
+  Missing or tied decision dates go under Gaps.
+- No other transition or log. Never reopen `rejected`, `dropped` or `new`.
+  Old `interview via email` logs may include assessments. Preserve them
+  as ambiguous unless fresh review establishes a distinct evidenced event.
 
 ## Write
 
-Writable only when every item holds. Missing one → `skip`, `unmatched`, `noise`, or `ack`.
+Require all five conditions. Otherwise report the reason without a write.
 
-1. Body fetched and clause quoted (## Outcome).
-2. Match strength **strong** and exactly one candidate dossier.
-3. Outcome ∈ `interview` | `offer` | `rejected`.
-4. Transition from current frontmatter `status:` is legal.
-5. This `(account_uid, thread_id)` not already logged on that dossier **with this
-   outcome**.
-
-Classify from dossier `company`, `title`, `status`, latest `applied via` date on file,
-plus the fetched body.
+1. Fetched inbound body and quoted evidence clause.
+2. Strong match to exactly one dossier and confirmed submission.
+3. Outcome is a dated event above, excluding `ack`, `noise` and `skip`.
+4. Current status permits the transition or log-only event above.
+5. The same `(account_uid, thread_id, outcome)` is absent on that dossier.

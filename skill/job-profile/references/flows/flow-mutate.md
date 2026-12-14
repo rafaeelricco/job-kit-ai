@@ -19,7 +19,8 @@ Load `./references/schemas/schema-profile-card.md` when the verb is `card refres
 2. Read the file. Parse fails → STOP; print the parser error and the path; write nothing.
    A broken file is repaired by a human, never overwritten.
 3. Print the proposed change as a unified diff in a fenced `diff` block, anchored to
-   `<file>:<line>`, showing only the lines that change.
+   `<file>:<line>`, showing only the lines that change. Redact both old and
+   new `cv_experiment` seeds in displayed diffs. Keep their actual values local.
 4. Wait for an explicit **yes**. Silence, a question, or edits are not a yes. Edits →
    back to step 3 with the revision.
 5. On yes: hold the exact pre-edit contents of every file this cycle touches —
@@ -107,10 +108,12 @@ rewrite that history or those entries through this flow, except `enable` /
 
 ## `cvs.yaml` — writable keys
 
-| Key                 | Rule                                                                                                        |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `adapt_per_vacancy` | `true` or `false`; never a synonym. Absent today → writing `true` is an explicit keep                       |
-| `base`              | filename under `cv/`; **must already exist and open as a PDF** — probe it before the diff, refuse otherwise |
+| Key                             | Rule                                                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `adapt_per_vacancy`             | `true` or `false`; never a synonym. Absent today → writing `true` is an explicit keep                                                              |
+| `cv_experiment`                 | Only on explicit opt-in to send base to some employers. Use a stable random single-line string without personal data. Clear to disable.            |
+| `cv_experiment_cold_job_boards` | Boolean, absent → false. Only on explicit confirmation that job-board applications normally have no referral or prior outreach. For tracking only. |
+| `base`                          | filename under `cv/`; **must already exist and open as a PDF** — probe it before the diff, refuse otherwise                                        |
 
 Nothing else in this file is written. Clearing `base` → say in the same message
 that job-apply falls back to `cv/en-us-resume.pdf`.

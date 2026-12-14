@@ -51,7 +51,7 @@ Review one CV and return the evaluation in chat.
    are Writing evidence.
 5. **Check facts** — with a profile, corroborate claims against
    `data/experiences.yml` (a bullet printed verbatim from an entry's
-   `cv_variants[].tex` counts), `data/skills.yaml`,
+   `cv_variants[].tex` or `cv_achievements[].tex` counts), `data/skills.yaml`,
    `data/skills-by-company.yml` when present, `data/education.yaml`, and
    `data/stories/*.md` frontmatter; without one, check internal consistency
    only. Check a stated years figure with `job-match/scripts/years.py` on the

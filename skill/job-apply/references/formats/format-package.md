@@ -35,6 +35,14 @@ absolute path of the PDF. `why` names the rule that picked it. `pages` from
 `pdfinfo`. A `tailored` row also prints its `match-report.md` `miss:` line
 verbatim.
 
+Print version, guidance path, fallback reason, experiment arm, exclusion reason
+when unassigned, role family, outreach and referral tracking flags, scope gaps
+and intended attachment method. Keep the experiment seed private. Never send
+tracking fields to an employer. At the final reprint correct this to actual
+delivery and include the verified SHA-256 only for an uploaded file. A
+platform resume or no upload is distinct from the local selection. Use
+`job-store/references/contracts/contract-history.md` for field meanings.
+
 ### Form
 
 | field     | value     | source     |

@@ -43,7 +43,7 @@ from collections import Counter
 from typing import Callable, Dict, List, Optional, Tuple
 
 from normalize_url import normalize
-from validate_dossier import CHANNEL, ELIGIBILITY, MARKER, POSTING, frontmatter, validate
+from validate_dossier import CHANNEL, ELIGIBILITY, MARKER, POSTING, STATUS, frontmatter, validate
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "job-match", "scripts"))
 from models import ADMITTED, LEVELS
@@ -54,6 +54,7 @@ LOCK_FRESH_SECONDS = 15 * 60
 LOCK_RETRIES = 5
 LOCK_WAIT_SECONDS = 2.0
 LOG_LINE = re.compile(r"^- \d{4}-\d{2}-\d{2} · (.+) — (\S+)$")
+APPLIED = re.compile(r"- (\d{4}-\d\d-\d\d) · applied via (\w+)(?: · was (?:" + "|".join(STATUS) + r"))? — job-apply")
 SEARCH_WRITERS = ("job-search", "job-scout")
 CLOSERS = SEARCH_WRITERS + ("job-prep", "job-apply")
 HEADING = re.compile(r"^( ?)#{1,2}(?=\s|$)")
@@ -413,6 +414,9 @@ def act(jobs: str, row: dict, refresh: bool, today: str, entries: List[dict], lo
         return {"outcome": "created", "path": "scout/jobs/" + name,
                 "equivalent_of": equivalents(entries, row, (row["url"],))}
     head, tail = split(jobs, found["name"])
+    # History keys a submission by the dossier's normalized URL and application date.
+    if mine is None and any(APPLIED.fullmatch(line.rstrip("\r\n")) for line in tail):
+        raise Stop("scout/jobs/{0}: URL fold would move a confirmed application".format(found["name"]))
     reopened = latest_closed(tail)
     if reopened:
         tail = append_log(tail, "- {0} · posting live again — job-search".format(today))

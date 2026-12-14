@@ -20,14 +20,19 @@ say so; an absent `data/cvs.yaml` falls back per
 
 ## Writes
 
-A run writes these and nothing else. The `pending[]` step runs at the
-end of every run, whether or not it recorded a submission.
+An explicit dry run takes precedence over all steps below, even a confirmation.
+Use only read-only dossier, history and input checks. Report the prospective
+selection and any gaps, then end before refinement, browser interaction,
+submission, learning, inbox or any profile write.
+
+A live run writes these and nothing else. The `pending[]` step runs at the
+end of every live run, whether or not it recorded a submission.
 
 | When                                         | Writes                                                              | Where                                                  | Dossier-less `<url>` |
 | -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------ | -------------------- |
 | Ad reads dead (`flow-apply.md` §2)           | one `posting dead` line                                             | its dossier                                            | nothing              |
 | Ambiguous submit (`flow-apply.md` §5 step 9) | `- {YYYY-MM-DD} · submit unconfirmed: ambiguous result — job-apply` | its dossier                                            | nothing              |
-| Confirmed submission (`flow-record.md`)      | `status:`, log line, final package                                  | its dossier                                            | creates it           |
+| Confirmed submission (`flow-record.md`)      | `status:`, log line, final package and delivery metadata            | dossier and `scout/application-history.json`           | creates both         |
 | End of run (`flow-learn.md`)                 | unanswered labels                                                   | `data/answers.yaml` `pending[]`, via `{run token}.tmp` | —                    |
 
 Each of the two log lines is appended under the `job-store/references/contracts/contract-persistence.md`

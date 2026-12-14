@@ -85,7 +85,10 @@ Absent → one line saying job-search will STOP until this file exists (emit via
 
 `### CV` fourth when `data/cvs.yaml` is readable: `base`, plus `missing` when it
 does not resolve under `cv/`, and `no latex` when its `.tex` sibling is absent.
-Also print `adapt_per_vacancy: true|false` (absent → true).
+Also print `adapt_per_vacancy: true|false` (absent → true) and
+`cv_experiment: enabled|disabled`. Enabled requires both adaptation and a
+nonempty experiment string. Never display the seed. When enabled, also show
+`cv_experiment_cold_job_boards: true|false` (absent → false).
 Empty `base` → one line saying job-apply will attach `cv/en-us-resume.pdf`.
 A base pointing at nothing prints here, not as a Gap.
 

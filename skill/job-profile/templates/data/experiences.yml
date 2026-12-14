@@ -18,6 +18,14 @@
 #                 Single-quote it so backslashes stay literal, e.g.
 #                 tex: 'Built the portal in React and TypeScript \& Node.js.'
 #
+#   cv_achievements[] Optional additional whole bullets approved for this role.
+#     id           Unique stable identifier across the CV, e.g. portal-import.
+#     tex          Approved raw bullet content without the item macro, e.g.
+#                  'Built a React wizard to validate imports before saving.'
+#                  Keep private notes out of this list. Confirm every new entry.
+#                  An ordinary summary[] entry is evidence, never publication
+#                  approval for an extra bullet. Existing roles need no migration.
+#
 #   url           Link to the work: label and href.
 #
 # Never invent metrics, ownership, or outcomes.

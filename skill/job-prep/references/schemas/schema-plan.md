@@ -53,6 +53,12 @@ by `job-prep digest`.
   plan is written. `job-apply/references/flows/flow-apply.md` §3 rule 0 refuses a plan
   whose `cv` bytes no longer match it, so a later refine cannot swap the
   approved PDF unnoticed.
+- New plans include `selection` with `cv_version`, `guidance`, `fallback`,
+  `company`, `experiment`, `arm`, `role_family`, `outreach`, `referral` and
+  `reason` from shared CV selection. Use the final company name and
+  `job-store/references/contracts/contract-history.md` field meanings.
+  Keep the seed private. Never print it in a digest, package or form.
+  Legacy plans without selection remain valid and unassigned.
 - `fields[].source` is a Fact-file path, a `contract-screening.md` row, or a
   resolution-order name (`derived`, `authored`, `default`, `declined`).
   `authored` rows carry `"value": null`; job-apply fills them at apply time.

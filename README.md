@@ -80,13 +80,39 @@ Aside needs filesystem access to that directory.
 
 Resume tailoring requires a base CV PDF and its matching `.tex` source under
 `cv/`. Use `/job-profile cv set` to select the base or disable per-vacancy tailoring.
-When enabled, refinement preserves every base role in order and every raw
-LaTeX bullet byte-for-byte, except whole-bullet swaps to variants you approved
-in `experiences.yml` and reordering inside a role. It adapts only supported
-visible ATS surfaces, compiles against a run baseline, and checks the final PDF with both
-Poppler extraction modes plus visual review. See the [refinement contract](skill/job-resume-refine/references/contracts/contract-refine.md),
-[extraction contract](skill/job-resume-refine/references/contracts/contract-extraction.md),
-and [report format](skill/job-resume-refine/references/formats/format-report.md).
+Run `/job-resume-refine <posting URL>` to preview a single CV. Refinement
+checks the ad against the entire profile, selects evidence for the main
+tasks and rewrites the Summary. It preserves role order and prints only
+original bullets or approved `cv_variants[]` and `cv_achievements[]` from
+[experiences.yml](skill/job-profile/templates/data/experiences.yml). Each
+omission is recorded. Career years cannot stand in for full-time or skill
+tenure. The [refinement contract](skill/job-resume-refine/references/contracts/contract-refine.md)
+requires both [PDF extraction modes](skill/job-resume-refine/references/contracts/contract-extraction.md)
+and visual review. The [report](skill/job-resume-refine/references/formats/format-report.md)
+distinguishes visible work, skills mentions and unmet requirements.
+
+Apply can tailor a direct URL without a saved dossier. Existing prepared
+approvals remain bound to their PDF. New and reused tailored packages require
+a v3 report matching the posting and file. A platform CV is tracked separately.
+
+### Measuring invitations
+
+Keep `scout/application-history.json` when pruning dossiers. Before removing
+old records, run the [history tool](skill/job-store/references/contracts/contract-history.md)
+with `sync` to preserve confirmed submissions. Use `/job-inbox report` for
+mature 28- and 42-day results. Assessments and live invitations are separate.
+Past ambiguous interviews stay unclassified until confirmed.
+
+To compare a base CV with v3, optionally set `cv_experiment` in `data/cvs.yaml`
+to a stable random seed. Leave it absent for normal tailoring. The
+[selection rules](skill/job-apply/references/contracts/contract-application-inputs.md)
+assign each eligible first employer once, preserve the arm on fallback and
+track actual delivery separately. If you usually apply on job boards without
+outreach or referrals, explicitly opt into `cv_experiment_cold_job_boards: true`
+to use that default for tracking only. Flag exceptions before applying.
+Compare recorded invitations within role, source and channel. Check inbox
+coverage separately. The report shows enrollment and exclusions immediately.
+Do not submit twice or interpret a handful of responses as a measured lift.
 
 `/job-match --typesafe` (or `/job-search … --typesafe`) fills fit scores with TypeSafe's Jev model instead of
 the LLM match worker; high or low-confidence rows are still re-checked by the

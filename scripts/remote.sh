@@ -145,8 +145,13 @@ skill/job-resume-refine/scripts/check_parse.py
 skill/job-resume-refine/scripts/evaluate_pdf.py
 skill/job-resume-refine/scripts/headline.py
 skill/job-resume-refine/scripts/variants.py
+skill/job-resume-refine/scripts/cv_guard.py
 skill/job-resume-refine/scripts/skills_order.py
 skill/job-store/scripts/normalize_url.py
+skill/job-store/scripts/application_history.py
+skill/job-store/scripts/roles.py
+skill/job-store/scripts/persist_dossiers.py
+skill/job-store/references/contracts/contract-history.md
 skill/job-store/scripts/validate_extract.py
 skill/job-store/scripts/validate_dossier.py
 skill/job-humanize/scripts/detect.py

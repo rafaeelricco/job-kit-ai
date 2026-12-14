@@ -1,7 +1,7 @@
 # Record confirmed application
 
 This phase is the confirmed-submission row of `SKILL.md` Writes: it writes
-only the dossier store.
+only the dossier and the application history. A dry run writes neither.
 
 Before writing, obey `job-store/references/schemas/schema-dossier.md` and
 `job-store/references/contracts/contract-persistence.md`. Do not reproduce or replace those mechanics.
@@ -98,6 +98,24 @@ Obey the append law in `job-store/references/schemas/schema-dossier.md`. Demote 
 heading to `#####` under the `####` application heading and blockquote every
 non-heading line, table rows included. Never record passwords, credentials, one-time
 codes, demographic/EEO answers, or any value the run did not print.
+
+## Record the delivered CV
+
+After committing the dossier and releasing its lock, load
+`job-store/references/contracts/contract-history.md` and run `record` once.
+Use the committed normalized URL, application date, live company and title.
+Pass the final package's `cv_version`, `cv_sha256`, `upload`, `guidance`,
+`fallback`, `role_family`, `outreach`, `referral` and `arm`. Pass `experiment`
+privately from the original selection, never from a new draw or the current
+profile. Keep it out of the quoted dossier package. Verify the returned arm,
+actual delivery, family and flags against the confirmed submission.
+Follow the actual upload through replacements or
+fallbacks. A prepared plan alone or an existing filename proves no delivery.
+For later confirmations with missing details, leave them unknown.
+
+If history fails after confirmation, report the gap and retry recording from
+the existing log and verified delivery data. Never submit again or append a
+second log to repair history. Keep the dossier until history is verified.
 
 ## Close
 

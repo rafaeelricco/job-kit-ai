@@ -11,3 +11,9 @@
 
 base: ""
 adapt_per_vacancy: true
+
+# Optional experiment seed. Omit to tailor every eligible application as usual.
+# cv_experiment: "random-private-seed"
+# With explicit operator approval only. Assumes no prior outreach or referral
+# for job-board applications unless an exception is known. Tracking only.
+# cv_experiment_cold_job_boards: true
